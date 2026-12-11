@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent空间清理 | 智能文件整理</title>
+<style>
+:root{
+  --bg:#06080A; --panel:#0B1014; --panel2:#0F151A;
+  --ink:#E7F3F5; --ink2:#B7C8CD; --muted:#74868D; --faint:#4E5F66;
+  --line:#1C262D; --line2:#141D23;
+  --accent:#00E5FF; --accent-soft:rgba(0,229,255,.10); --accent-deep:#009FB3;
+  --sage:#3BFF9E; --sage-soft:rgba(59,255,158,.10);
+  --amber:#FFB020; --amber-soft:rgba(255,176,32,.10);
+  --slate:#5B8CFF; --slate-soft:rgba(91,140,255,.10);
+  --danger:#FF3D6E; --danger-soft:#24131A;
+  --radius:18px; --radius-sm:12px;
+  --mono:"Cascadia Mono","SF Mono",ui-monospace,Consolas,monospace;
+  --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+body{margin:0;background:
+  radial-gradient(1100px 620px at 12% -12%, rgba(0,229,255,.10), transparent 62%),
+  radial-gradient(900px 520px at 96% -8%, rgba(255,61,110,.06), transparent 60%),
+  var(--bg);
+  color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(180deg,rgba(255,255,255,.012) 0 1px,transparent 1px 4px);opacity:.45;mix-blend-mode:screen}
+::selection{background:#123A44}
+a{color:inherit}
+button{font-family:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero-grid>*, .homes>*, .stats>*, .findings>*, .report>*, .ws-top>*, .steps>*{min-width:0}
+.home{min-width:0}
+.home .top>div{min-width:0}
+.home .path{max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 40px}
+.muted{color:var(--muted)}
+.small{font-size:13.5px;line-height:1.55}
+.tiny{font-size:12px;line-height:1.5;letter-spacing:.02em}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(6,8,10,.82);backdrop-filter:blur(14px);border-bottom:1px solid rgba(0,229,255,.12)}
+.topbar .wrap{display:flex;align-items:center;gap:28px;height:66px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:15px;letter-spacing:.02em;white-space:nowrap}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#00E5FF,#7A4DDB);display:grid;place-items:center;color:#041014;font-size:14px;font-weight:800;letter-spacing:-.05em;box-shadow:0 0 20px rgba(0,229,255,.35)}
+.brand small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);letter-spacing:.14em;margin-top:1px}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{text-decoration:none;font-size:13.5px;color:var(--muted);padding:7px 12px;border-radius:999px;transition:.18s}
+nav a:hover{color:var(--ink);background:#131C22}
+nav a.on{color:var(--ink);background:#131C22;font-weight:600}
+.ro{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sage);background:var(--sage-soft);border:1px solid #1E3A2E;padding:6px 11px;border-radius:999px;white-space:nowrap}
+.ro i{width:6px;height:6px;border-radius:50%;background:var(--sage);display:block}
+
+/* hero */
+.hero{padding:64px 0 24px}
+.eyebrow{font-size:12px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;font-weight:600}
+h1{font-size:22px;font-weight:500;color:var(--ink2);margin:22px 0 0;letter-spacing:.01em}
+.bignum{font-size:112px;line-height:.94;font-weight:700;letter-spacing:-.055em;margin:6px 0 0;display:flex;align-items:baseline;gap:14px;text-shadow:0 0 42px rgba(0,229,255,.22)}
+.bignum .unit{font-size:30px;font-weight:600;letter-spacing:0;color:var(--muted)}
+.hero-sub{max-width:660px;font-size:19px;line-height:1.62;color:var(--ink2);margin:22px 0 0}
+.hero-sub b{font-weight:700}
+.hero-grid{display:grid;grid-template-columns:1.55fr .9fr;gap:56px;align-items:end}
+.factcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.factcard .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:13.5px}
+.factcard .row:last-child{border-bottom:0;padding-bottom:0}
+.factcard .row span{color:var(--muted)}
+.factcard .row b{font-family:var(--mono);font-weight:600}
+
+/* layer bar */
+.layers{margin:44px 0 0}
+.layerbar{display:flex;height:22px;border-radius:999px;overflow:hidden;background:#10181E;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.layerbar div{height:100%;transition:width .8s cubic-bezier(.2,.8,.2,1);position:relative;cursor:default}
+.layerbar div:hover{filter:brightness(1.08)}
+.layers .legend{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:16px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:34px}
+.steps a{display:flex;gap:12px;align-items:flex-start;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;transition:.16s}
+.steps a:hover{border-color:#2A3A42;transform:translateY(-1px)}
+.steps .n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#E7F3F5;font-family:var(--mono);font-size:12px;display:grid;place-items:center;flex:none;margin-top:1px}
+.steps b{display:block;font-size:13.5px}
+.steps span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+.tmlegend{display:flex;gap:18px;flex-wrap:wrap;margin:14px 0 10px;font-size:12px;color:var(--muted)}
+.tmlegend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+.tmbar{display:flex;align-items:center;gap:14px;margin-top:24px;flex-wrap:wrap}
+.crumb{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-width:0;flex:1}
+.crumb button{background:none;border:0;color:var(--muted);cursor:pointer;padding:2px 4px;font-size:12px;font-family:inherit}
+.crumb button:hover{color:var(--accent)}
+.crumb button.on{color:var(--ink);font-weight:600}
+.crumb b{font-weight:600;color:var(--ink2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crumb .csep{color:var(--faint)}
+.tmstat{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.tmup{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 11px;font-size:11px;color:var(--muted);cursor:pointer;font-family:inherit}
+.tmup:hover:not(:disabled){color:var(--ink);border-color:#2A3A42}
+.tmup:disabled{opacity:.35;cursor:default}
+.tm-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;background:rgba(6,8,10,.55);z-index:1}
+.tmindex-head{font-size:11px;color:var(--faint);margin-top:16px;letter-spacing:.04em}
+.tmindex{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;max-height:238px;overflow:auto;margin-top:4px;border-top:1px solid var(--line2);padding-top:6px}
+.tmindex .item{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px dashed var(--line2);font-size:12.5px;cursor:pointer}
+.tmindex .item:hover span{color:var(--accent)}
+.tmindex .item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmindex .item b{font-weight:500;white-space:nowrap;color:var(--muted);font-family:var(--mono);font-size:11px}
+.printbtn{background:none;border:1px solid var(--line);color:var(--muted);font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer}
+.printbtn:hover{color:var(--ink);border-color:#2A3A42}
+.lg{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--ink2)}
+.lg i{width:10px;height:10px;border-radius:3px;display:block}
+.lg b{font-family:var(--mono);font-weight:600}
+.lg span{color:var(--muted)}
+
+/* quadrant */
+.quad-wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(300px,.88fr);gap:48px;margin-top:30px;align-items:start}
+.quad{position:relative;aspect-ratio:1/1;max-width:640px;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--panel);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.quad::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.10) 1px,transparent 1px);background-size:22px 22px;opacity:.45;pointer-events:none;z-index:1}
+.quad .q{z-index:2}
+.quad .q{position:absolute;width:50%;height:50%;padding:14px 16px;font-size:11px;letter-spacing:.04em;color:rgba(231,243,245,.55)}
+.quad .q b{display:block;font-size:12px;letter-spacing:.02em;margin-bottom:2px}
+.quad .q.tl{left:0;top:0;background:linear-gradient(135deg,rgba(255,176,32,.08),rgba(255,176,32,.02))}
+.quad .q.tr{right:0;top:0;background:linear-gradient(225deg,rgba(59,255,158,.08),rgba(59,255,158,.03))}
+.quad .q.bl{left:0;bottom:0;background:linear-gradient(45deg,rgba(255,61,110,.08),rgba(255,61,110,.02))}
+.quad .q.br{right:0;bottom:0;background:linear-gradient(315deg,rgba(91,140,255,.08),rgba(91,140,255,.03))}
+.quad .q.tr b{color:var(--sage)}
+.quad .q.tl b{color:var(--amber)}
+.quad .q.bl b{color:var(--danger)}
+.quad .q.br b{color:var(--slate)}
+.quad .axis-x,.quad .axis-y{position:absolute;font-size:10px;color:var(--faint);letter-spacing:.06em}
+.quad .axis-x.l{left:16px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:left center}
+.quad .axis-x.r{right:16px;top:50%;transform:translateY(-50%) rotate(90deg);transform-origin:right center}
+.quad .axis-y.t{top:12px;left:50%;transform:translateX(-50%)}
+.quad .axis-y.b{bottom:12px;left:50%;transform:translateX(-50%)}
+.quad .cross{position:absolute;background:rgba(255,255,255,.08)}
+.quad .cross.v{left:50%;top:0;bottom:0;width:1px}
+.quad .cross.h{top:50%;left:0;right:0;height:1px}
+.bub{position:absolute;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center;color:#fff;border:2px solid rgba(255,255,255,.55);box-shadow:0 8px 24px rgba(0,0,0,.55);cursor:pointer;transition:transform .18s,filter .18s;z-index:3}
+.bub:hover{transform:translate(-50%,-50%) scale(1.06);filter:brightness(1.08);z-index:4}
+.bub b{font-size:11px;font-weight:700;letter-spacing:.02em;line-height:1.15;text-align:center;pointer-events:none}
+.bub small{display:block;font-family:var(--mono);font-size:9.5px;opacity:.8;margin-top:2px;pointer-events:none}
+.blabel{position:absolute;transform:translate(-50%,0);font-size:10.5px;background:rgba(11,16,20,.94);border:1px solid var(--line);padding:3px 7px;border-radius:99px;white-space:nowrap;pointer-events:none;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.q-side .q-title{font-size:13px;color:var(--muted);margin-bottom:12px}
+.qact{display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--line2);font-size:13px}
+.qact i{width:9px;height:9px;border-radius:3px}
+.qact b{font-family:var(--mono);font-size:13px}
+.qact span{display:block;font-size:11px;color:var(--faint)}
+.qcost{display:block;font-style:normal;font-size:10.5px;line-height:1.4;margin-top:2px;letter-spacing:.01em}
+.qcost.low{color:var(--sage)}
+.qcost.med{color:var(--amber)}
+.qcost.high{color:var(--danger)}
+.ages{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end;height:130px;margin-top:20px;padding-bottom:22px;border-bottom:1px solid var(--line2);position:relative}
+.age{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.age .bar{width:100%;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#00E5FF,#009FB3);min-height:4px}
+.age span{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--faint)}
+.age em{position:absolute;top:-16px;left:0;right:0;text-align:center;font-style:normal;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.quad-note{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.6}
+.quad-note b{color:var(--ink2)}
+.quad-cap{max-width:640px;margin:10px auto 0;text-align:center;font-size:11px;color:var(--faint);letter-spacing:.03em;line-height:1.6}
+.quad-left{min-width:0}
+.rules{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:30px}
+.rules div{background:var(--panel);padding:14px 16px;font-size:12px;color:var(--ink2);line-height:1.5}
+.rules b{display:block;font-family:var(--mono);font-size:9.5px;color:var(--accent);letter-spacing:.14em;margin-bottom:3px}
+
+/* history by age */
+.hist-panel{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px 20px}
+.hist-top{display:flex;flex-wrap:wrap;gap:22px 44px;justify-content:space-between}
+.hist-field label{display:block;font-size:10.5px;color:var(--faint);letter-spacing:.10em;margin-bottom:7px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg button{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:99px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:inherit}
+.seg button:hover{color:var(--ink);border-color:#2A3A42}
+.seg button.on{background:var(--accent);color:#041014;border-color:var(--accent)}
+.seg input{width:96px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:99px;padding:6px 10px;font-size:12px;font-family:var(--mono);outline:none}
+.seg input:focus{border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:99px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:inherit}
+.chips button:hover{color:var(--ink);border-color:#2A3A42}
+.chips button.on{background:rgba(0,229,255,.10);color:var(--accent);border-color:rgba(0,229,255,.45)}
+.hist-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line2)}
+.hist-summary{font-size:12.5px;color:var(--muted)}
+.hist-search{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:99px;padding:7px 12px;font-size:12px;outline:none;width:190px;font-family:inherit}
+.hist-search:focus{border-color:var(--accent)}
+.hist-search::placeholder{color:var(--faint)}
+.hist-summary b{color:var(--ink);font-family:var(--mono);font-weight:600}
+.hist-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.hist-list{margin-top:12px;max-height:440px;overflow:auto;border-top:1px solid var(--line2)}
+.hist-item{display:grid;grid-template-columns:22px minmax(0,1fr) 74px 96px;gap:8px;align-items:start;padding:8px 6px;border-bottom:1px solid var(--line2);font-size:13px;line-height:1.35;cursor:pointer}
+.hist-item:hover{background:rgba(255,255,255,.02)}
+.hist-item.old{border-left:2px solid var(--danger);padding-left:10px;background:rgba(255,61,110,.03)}
+.hist-item.newer{opacity:.52}
+.hist-item input{margin-top:3px;accent-color:var(--accent);width:16px;height:16px}
+.hname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.hmeta{font-size:10.5px;color:var(--faint);margin-top:1px;font-family:var(--mono);line-height:1.3}
+.hage{text-align:right;font-family:var(--mono);font-size:12px;color:var(--amber);white-space:nowrap}
+.hsize{text-align:right;font-family:var(--mono);font-size:12px;color:var(--ink2);white-space:nowrap}
+.hcost{grid-column:2/-1;font-size:10.5px;color:#FF8FA8;line-height:1.3}
+.hist-empty{padding:34px 6px;text-align:center;color:var(--muted);font-size:13px}
+.hist-foot{margin-top:12px;font-size:11px;color:var(--faint);line-height:1.6}
+.hist-foot b{color:var(--ink2)}
+
+/* sections */
+section{padding:64px 0 8px;scroll-margin-top:80px}
+#clinic{padding-bottom:120px}
+#clinic .summary{margin-bottom:24px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;border-top:1px solid var(--line);padding-top:26px}
+.sec-head .k{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.12em}
+.sec-head h2{font-size:34px;line-height:1.25;letter-spacing:-.02em;margin:8px 0 0;font-weight:700}
+.sec-head p{max-width:560px;margin:0 0 0 auto;color:var(--muted);font-size:14.5px;line-height:1.65;text-align:left}
+
+/* stat cards */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:30px 0 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px 24px 22px;position:relative;overflow:hidden}
+.stat .h{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}
+.stat .v{font-family:var(--mono);font-size:40px;font-weight:700;letter-spacing:-.04em;margin:14px 0 2px;line-height:1}
+.stat .v small{font-size:16px;color:var(--muted);font-weight:500;margin-left:5px;letter-spacing:0}
+.stat .d{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.55}
+.stat .swatch{width:9px;height:9px;border-radius:3px}
+
+/* home cards */
+.homes{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+.home{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px 26px 20px}
+.home .top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.home h3{font-size:19px;margin:0;letter-spacing:-.01em}
+.home .vendor{font-size:12px;color:var(--faint);margin-top:3px}
+.home .size{font-family:var(--mono);font-size:22px;font-weight:600;white-space:nowrap}
+.home .path{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:#10181E;margin:18px 0 14px}
+.hbar div{height:100%}
+.hitems{margin:0;padding:0;list-style:none}
+.hitems li{display:block;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:13.5px}
+.hitems li:last-child{border-bottom:0}
+.hrow{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.hrow .nm{display:flex;align-items:center;gap:8px;min-width:0}
+.hrow .nm em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .sz{font-family:var(--mono);font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.hcost{margin-top:4px;font-size:11px;line-height:1.5;padding:4px 8px 4px 9px;border-radius:7px;color:var(--muted)}
+.hcost b{font-size:9.5px;letter-spacing:.1em;margin-right:5px;font-weight:700}
+.hcost.low{background:var(--sage-soft);color:#8CFFC0}
+.hcost.low b{color:var(--sage)}
+.hcost.med{background:var(--amber-soft);color:#FFD27A}
+.hcost.med b{color:var(--amber)}
+.hcost.high{background:#24131A;color:#FF8FA8}
+.hcost.high b{color:var(--accent)}
+.hcost.none{background:#111A20;color:var(--muted)}
+.hcost.none b{color:var(--muted)}
+.pill{font-size:10.5px;padding:2px 7px;border-radius:99px;white-space:nowrap;letter-spacing:.02em}
+.pill.safe{background:var(--sage-soft);color:var(--sage)}
+.pill.care{background:var(--amber-soft);color:var(--amber)}
+.pill.never{background:#111A20;color:var(--muted)}
+
+/* workspace */
+.ws-top{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:start;margin-top:28px}
+.roles{display:flex;height:16px;border-radius:99px;overflow:hidden;background:#10181E;margin:20px 0 14px}
+.roles div{height:100%}
+.role-legend{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
+.role-legend .lg{font-size:13px}
+.treemap{position:relative;height:430px;margin-top:10px;border-radius:var(--radius);overflow:hidden;background:#10181E;border:1px solid var(--line)}
+.tm{position:absolute;border:2px solid var(--bg);border-radius:6px;overflow:hidden;cursor:pointer;transition:filter .15s;padding:10px 12px;color:#fff;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.tm:hover{filter:brightness(1.1);z-index:2}
+.tm .tn{font-weight:600;line-height:1.2;text-shadow:0 1px 2px rgba(0,0,0,.18);word-break:break-all}
+.tm .ts{font-family:var(--mono);font-size:11px;opacity:.85;margin-top:4px}
+.tm .badge{position:absolute;right:8px;bottom:7px;font-size:10px;background:rgba(0,0,0,.22);padding:2px 6px;border-radius:99px}
+.tm.small .tn{font-size:10.5px}
+
+/* findings */
+.findings{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:24px}
+.finding{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-sm);padding:18px 18px 16px}
+.finding .fh{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.finding .fv{font-family:var(--mono);font-size:25px;font-weight:700;margin:10px 0 2px;letter-spacing:-.03em}
+.finding .fd{font-size:12px;color:var(--muted);line-height:1.5}
+.fcost{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2);font-size:11px;color:#FF8FA8;line-height:1.5}
+.fcost::before{content:"⚠ ";color:var(--accent)}
+
+/* tables / lists */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-top:22px;overflow:hidden}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line2)}
+.panel-head h3{margin:0;font-size:16px}
+.panel-head .sub{font-size:12.5px;color:var(--muted)}
+.rows{padding:6px 0}
+.rowitem{display:grid;grid-template-columns:26px 1fr 120px 92px;gap:14px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--line2);font-size:14px}
+.rowitem:last-child{border-bottom:0}
+.rowitem .t{min-width:0}
+.rowitem .t b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rowitem .t span{font-family:var(--mono);font-size:11px;color:var(--faint);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.rowitem .sz{font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap}
+.rowitem .tag{text-align:right}
+.rowitem.locked{opacity:.6}
+.linkbtn{background:none;border:0;color:var(--accent);font-size:12.5px;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px}
+.dups{display:grid;grid-template-columns:1fr 1fr;gap:0 30px;padding:8px 24px 18px}
+.dup{padding:14px 0;border-bottom:1px dashed var(--line2)}
+.dup .dh{display:flex;justify-content:space-between;gap:12px;font-size:13.5px}
+.dup .dn{font-family:var(--mono);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dup .dd{font-size:11.5px;color:var(--muted);margin-top:3px}
+
+/* clinic */
+.notice{display:flex;gap:14px;align-items:flex-start;background:var(--sage-soft);border:1px solid #1E3A2E;border-radius:var(--radius-sm);padding:16px 18px;margin-top:26px;font-size:13.5px;color:#8CFFC0;line-height:1.6}
+.notice b{display:block;margin-bottom:2px}
+.cost-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:11px;color:var(--muted)}
+.cost-legend i{width:7px;height:7px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:0}
+.cost-legend .low i{background:var(--sage)}
+.cost-legend .med i{background:var(--amber)}
+.cost-legend .high i{background:var(--accent)}
+.cost-legend .none i{background:#55636A}
+.lastbatch{margin-top:14px;background:var(--amber-soft);border:1px solid #3A3220;border-radius:12px;padding:12px 16px;font-size:13px;color:#FFD27A;line-height:1.6}
+.lastbatch b{font-family:var(--mono)}
+.plans{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+.plans div{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font-size:12px;color:var(--muted)}
+.plans b{font-family:var(--mono);color:var(--ink2)}
+.tabs{display:flex;gap:8px;margin:24px 0 0;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--panel);padding:10px 16px;border-radius:999px;font-size:13.5px;cursor:pointer;color:var(--ink2);display:flex;align-items:center;gap:9px}
+.tab .n{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.tab.on{background:var(--accent);color:#041014;border-color:var(--accent);box-shadow:0 0 18px rgba(0,229,255,.20)}
+.tab.on .n{color:#04525C}
+.clinic{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.crow{display:grid;grid-template-columns:30px 1fr 110px 30px;gap:16px;align-items:start;padding:16px 24px;border-bottom:1px solid var(--line2)}
+.crow:last-child{border-bottom:0}
+.crow:hover{background:var(--panel2)}
+.ck{width:20px;height:20px;border:1.5px solid #33434B;border-radius:6px;margin-top:2px;display:grid;place-items:center;cursor:pointer;background:#0B1014;transition:.15s;flex:none}
+.ck:hover{border-color:var(--accent);box-shadow:0 0 12px rgba(0,229,255,.18)}
+.ck.on{background:var(--accent);border-color:var(--accent);color:#041014}
+.ck.lock{background:#111A20;border-color:#2A373F;cursor:not-allowed;color:#6B7C83}
+.crow .t b{font-size:14.5px;font-weight:600}
+.crow .t p{margin:4px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55}
+.cost-line{display:flex;gap:8px;align-items:flex-start;margin:7px 0 0;padding:6px 9px;border-radius:8px;font-size:12px;line-height:1.5;max-width:760px}
+.cost-line b{font-size:9.5px;letter-spacing:.1em;margin-right:2px;font-weight:700;flex:none}
+.cost-line.low{background:var(--sage-soft);color:#8CFFC0}
+.cost-line.low b{color:var(--sage)}
+.cost-line.med{background:var(--amber-soft);color:#FFD27A}
+.cost-line.med b{color:var(--amber)}
+.cost-line.high{background:#24131A;color:#FF8FA8}
+.cost-line.high b{color:var(--accent)}
+.cost-line.none{background:#111A20;color:var(--muted)}
+.cost-line.none b{color:var(--muted)}
+.crow .sz{font-family:var(--mono);font-size:13.5px;text-align:right;padding-top:2px;white-space:nowrap}
+.crow .exp{background:none;border:0;color:var(--faint);cursor:pointer;padding:2px}
+.crow .more{display:none;grid-column:2 / 5;margin-top:10px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.6}
+.crow.open .more{display:block}
+.more code{display:block;font-family:var(--mono);font-size:11px;color:var(--ink2);margin-top:4px;word-break:break-all}
+
+/* sticky summary */
+.summary{position:sticky;bottom:0;z-index:40;margin-top:18px;background:rgba(6,10,13,.94);color:#E7F3F5;border:1px solid rgba(0,229,255,.25);border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:18px;backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.summary .s1{font-size:13px;color:#6F858C}
+.summary .s2{font-family:var(--mono);font-size:19px;font-weight:700}
+.summary .grow{flex:1}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn.primary{background:#00E5FF;color:#041014;box-shadow:0 0 22px rgba(0,229,255,.20)}
+.btn.primary:hover{background:#8CF4FF}
+.btn.ghost{background:transparent;color:#9BE8F0;border:1px solid rgba(0,229,255,.28)}
+.btn.ghost:hover{background:rgba(0,229,255,.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* report */
+.report{display:grid;grid-template-columns:1.1fr .9fr;gap:44px;margin-top:30px}
+.quote{font-size:26px;line-height:1.5;letter-spacing:-.01em;margin:0;font-weight:600}
+.quote em{font-style:normal;background:linear-gradient(transparent 62%, rgba(0,229,255,.28) 62%)}
+.report-list{margin:0;padding:0;list-style:none}
+.report-list li{display:grid;grid-template-columns:120px 1fr;gap:16px;padding:13px 0;border-bottom:1px solid var(--line2);font-size:13.5px}
+.report-list li span{color:var(--muted)}
+.report-list li b{font-family:var(--mono);font-weight:600}
+.footnote{margin-top:44px;border-top:1px solid var(--line);padding:26px 0 60px;display:grid;grid-template-columns:1fr 1fr;gap:40px;font-size:12px;color:var(--faint);line-height:1.7}
+
+/* drawer */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);opacity:0;pointer-events:none;transition:.2s;z-index:80}
+.overlay.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,92vw);background:var(--panel);z-index:90;transform:translateX(102%);transition:transform .28s cubic-bezier(.2,.8,.2,1);box-shadow:-20px 0 60px rgba(0,0,0,.45);padding:28px 28px 40px;overflow:auto}
+.drawer.on{transform:none}
+.drawer h3{font-size:22px;margin:8px 0 0;letter-spacing:-.02em;word-break:break-all}
+.drawer .close{position:absolute;top:18px;right:18px;background:#111A20;border:0;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:16px;color:var(--muted)}
+.dstat{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}
+.dstat div{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:12px 14px}
+.dstat span{font-size:11px;color:var(--muted);display:block}
+.dstat b{font-family:var(--mono);font-size:20px}
+.dbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#10181E;margin:8px 0 18px}
+.dsub{list-style:none;margin:0;padding:0}
+.dsub li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:13px}
+.dsub li span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);background:#0B1014;border:1px solid rgba(0,229,255,.35);color:#E7F3F5;padding:12px 18px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;z-index:120;box-shadow:0 12px 30px rgba(0,0,0,.6)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){
+  .wrap{padding:0 20px}
+  nav{display:none}
+  .topbar .wrap{gap:10px;height:60px}
+  .brand small{display:none}
+  .ro{font-size:10.5px;padding:5px 9px}
+  .printbtn{display:none}
+  .hero{padding:36px 0 12px}
+  .bignum{font-size:68px}
+  .hero-grid,.ws-top,.report{grid-template-columns:1fr;gap:26px}
+  .quad-wrap{grid-template-columns:1fr;gap:30px}
+  .quad{max-width:520px;margin:0 auto;width:100%}
+  .rules{grid-template-columns:1fr 1fr}
+  .hist-item{grid-template-columns:22px minmax(0,1fr) 72px;gap:8px}
+  .hist-item .hsize{display:none}
+  .hist-search{width:100%}
+  .hist-actions{width:100%;margin-left:0}
+  .stats,.homes{grid-template-columns:1fr}
+  .findings{grid-template-columns:1fr 1fr}
+  .sec-head{display:block}
+  .sec-head p{text-align:left;margin-top:10px;max-width:none}
+  .dups{grid-template-columns:1fr}
+  .rowitem{grid-template-columns:26px 1fr 80px;gap:10px}
+  .rowitem .tag{display:none}
+  .crow{grid-template-columns:26px 1fr 70px 24px;padding:14px 16px;gap:10px}
+  .treemap{height:340px}
+  .toplist{grid-template-columns:1fr 1fr}
+  .tmindex{grid-template-columns:1fr}
+  .crow .t p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .steps{grid-template-columns:1fr}
+  .summary{border-radius:12px;flex-wrap:wrap}
+  .summary .s1{width:100%}
+  #clinic{padding-bottom:120px}
+}
+@media (max-width:700px){
+  .treemap,.tmlegend,.tmnote{display:none}
+  .toplist{grid-template-columns:1fr}
+}
+@media print{
+  :root{--bg:#fff;--panel:#fff;--panel2:#fff;--ink:#111;--ink2:#333;--muted:#666;--faint:#888;--line:#ddd;--line2:#eee}
+  body{background:#fff;color:#111}
+  body::before{display:none}
+  .topbar,.summary,.overlay,.drawer,.toast,.tmbar,.tmindex-head{display:none!important}
+  .quad{box-shadow:none}
+  .quad .q{color:#444!important}
+  .quad .q b{color:#222!important}
+  .quad-cap{color:#666}
+  .qact span,.qcost{color:#555!important}
+  .hcost,.cost-line{background:#f6f6f6!important;color:#333!important}
+  .hcost b,.cost-line b{color:#333!important}
+  section{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand"><div class="mark">A</div><div>Agent空间清理<small>智能文件整理 · AGENT SPACE JANITOR</small></div></div>
+    <nav>
+      <a href="#overview" class="on">总账</a>
+      <a href="#quadrant">该留该清</a>
+      <a href="#homes">家</a>
+      <a href="#workspace">工地</a>
+      <a href="#clinic">能清什么</a>
+      <a href="#history">时间清理</a>
+      <a href="#report">报告</a>
+    </nav>
+    <span class="ro"><i></i>只读体检 · 不会删任何文件</span>
+    <button class="printbtn" onclick="window.print()">打印</button>
+  </div>
+</header>
+
+<main>
+<!-- HERO -->
+<section id="overview" class="hero" style="padding-top:56px">
+  <div class="wrap">
+    <div class="eyebrow" id="genAt">2026-11-30 · 空间体检</div>
+    <div class="hero-grid">
+      <div>
+        <h1>你的 AI 一共占了</h1>
+        <div class="bignum"><span class="num" id="totalGb">83.5</span><span class="unit">GB</span></div>
+        <p class="hero-sub" id="heroSub">正在读取扫描结果…</p>
+      </div>
+      <div class="factcard">
+        <div class="row"><span>扫到的 AI</span><b id="fAgents">—</b></div>
+        <div class="row"><span>文件总数</span><b id="fFiles">—</b></div>
+        <div class="row"><span>这次扫描用时</span><b id="fTime">—</b></div>
+        <div class="row"><span>被修改的文件</span><b id="fMod">0 个</b></div>
+        <div class="row"><span>数据出门</span><b>0 字节</b></div>
+      </div>
+    </div>
+
+    <div id="skipNote" style="display:none;margin-top:18px;padding:14px 18px;border-left:3px solid #B36B00;background:rgba(179,107,0,.08);border-radius:8px;font-size:14px;line-height:1.6"></div>
+
+    <div class="layers">
+      <div class="layerbar" id="layerbar"></div>
+      <div class="legend" id="layerLegend"></div>
+    </div>
+
+    <div class="steps">
+      <a href="#homes"><span class="n">1</span><div><b>先看它的家</b><span>聊天记录、调用链、图片附件，哪些是记忆、哪些是缓存</span></div></a>
+      <a href="#workspace"><span class="n">2</span><div><b>再看你的工地</b><span>项目里哪些是你的资产，哪些是 AI 留下的过程副本</span></div></a>
+      <a href="#clinic"><span class="n">3</span><div><b>最后决定清什么</b><span>勾选只会生成计划；这一版不会执行，也不会删文件</span></div></a>
+    </div>
+  </div>
+</section>
+
+<!-- QUADRANT -->
+<section id="quadrant">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">00 / 该留该清</div><h2>一张图，决定删还是留</h2></div>
+      <p>位置决定动作：右上别动，左上归档，右下可清，左下回收。泡泡越大，占得越多。</p>
+    </div>
+
+    <div class="quad-wrap">
+      <div class="quad-left">      <div class="quad" id="quad">
+        <div class="q tl"><b>化石 · 先归档</b>有价值，但已经不用了</div>
+        <div class="q tr"><b>遗物 · 别动</b>你的资产与记忆</div>
+        <div class="q bl"><b>残骸 · 回收</b>没价值，也没人在用</div>
+        <div class="q br"><b>灰烬 · 可清</b>可重建，删了会自己长回来</div>
+        <div class="cross v"></div><div class="cross h"></div>
+      </div>
+      <div class="quad-cap">← 越左：越早不用 · 越右：越还在用　｜　越上：越有价值 · 越下：越可丢</div>
+      </div>
+
+      <div class="q-side">
+        <div class="q-title">按这张图，该做的四件事</div>
+        <div id="qacts"></div>
+        <div class="q-title" style="margin-top:26px">什么时候留下的</div>
+        <div class="ages" id="ages"></div>
+        <div class="quad-note" id="ageNote"></div>
+        <div class="quad-note">点任意泡泡，跳到对应区块看明细。</div>
+      </div>
+    </div>
+    <div class="rules">
+      <div><b>RULE 01</b>只删可重建的</div>
+      <div><b>RULE 02</b>先归档，再删除</div>
+      <div><b>RULE 03</b>资产与记忆永不删</div>
+      <div><b>RULE 04</b>AI 运行中就跳过</div>
+    </div>
+  </div>
+</section>
+
+<!-- HOMES -->
+<section id="homes">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">01 / 家</div><h2>AI 自己的家</h2></div>
+      <p>它把聊天记录、走过的每一步、看过的图片都存在这里。可以清，但要分清哪些是“记忆”。</p>
+    </div>
+    <div class="homes" id="homeCards"></div>
+  </div>
+</section>
+
+<!-- WORKSPACE -->
+<section id="workspace">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">02 / 工地</div><h2>它干活的工地</h2></div>
+      <p>这是你的项目目录。大头是你的资产，我不会动；真正值得收拾的，是资产周围的过程副本。</p>
+    </div>
+
+    <div class="ws-top">
+      <div>
+        <div class="small muted">按角色分，这 <b id="wsRootName">54.1</b> GB 是这么组成的：</div>
+        <div class="roles" id="roleBar"></div>
+        <div class="role-legend" id="roleLegend"></div>
+      </div>
+      <div class="factcard" style="align-self:stretch">
+        <div class="row"><span>顶层目录 / 项目</span><b id="wsProjects">—</b></div>
+        <div class="row"><span>文件数</span><b id="wsFiles">—</b></div>
+        <div class="row"><span>90 天以上没动</span><b id="wsOld">—</b></div>
+        <div class="row"><span>疑似重复（同名同大小）</span><b id="wsDup">—</b></div>
+      </div>
+    </div>
+
+    <div class="tmlegend"><span><i style="background:#0E8F63"></i>资产为主，别动</span><span><i style="background:#B36B00"></i>过程副本为主</span><span><i style="background:#2F55D4"></i>可重建为主</span><span><i style="background:#7A4DDB"></i>代码/其他</span></div>
+    <div class="tmbar">
+      <div class="crumb" id="crumb"></div>
+      <div class="tmstat" id="tmstat"></div>
+      <button class="tmup" id="tmUp" disabled>← 上一层</button>
+    </div>
+    <div class="treemap" id="treemap"></div>
+    <div class="tmindex-head">当前层全部文件夹 · 点名字继续进入</div>
+    <div class="tmindex" id="topProjects"></div>
+    <div class="tiny muted tmnote" style="margin-top:10px">方块面积 = 体积。点方块继续进入下一层；点上面的面包屑返回。</div>
+
+    <div class="findings" id="findings"></div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>最该先看的：重复文件</h3>
+        <div class="sub" id="dupSub">—</div>      </div>
+      <div class="dups" id="dupList"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>版本家族与自动备份</h3>
+        <div class="sub">同一份东西被存了很多版，通常只留最新一份就够 · 代价：旧版不能回退</div>
+      </div>
+      <div class="rows" id="versionList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CLINIC -->
+<section id="clinic">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">03 / 能清什么</div><h2>先看清，再决定</h2></div>
+      <p>这一版只读：勾选只会生成一张“清理计划”，不会执行。你确认之后，PRO 版才会动手。</p>
+    </div>
+
+    <div class="notice">
+      <div style="font-size:20px;line-height:1.2">🛡️</div>
+      <div><b>这一版不会删任何文件。</b>你的视频、图片、模型、设计源文件永远不会出现在“可以删”里；聊天记录和记忆也会单独标出来。三类之间有重叠，别把三个数字相加。
+        <div class="cost-legend"><span class="low"><i></i>低：自动重建</span><span class="med"><i></i>中：重下 / 少回退点</span><span class="high"><i></i>高：丢历史 / 断引用</span><span class="none"><i></i>不删：资产与记忆</span></div>
+      </div>
+    </div>
+    <div class="lastbatch" id="lastBatch" style="display:none"></div>
+    <div class="plans" id="pendingPlans" style="display:none"></div>
+
+    <div class="tabs" id="tabs"></div>
+    <div class="clinic" id="clinicList"></div>
+
+    <div class="summary">
+      <div><div class="s1">已勾选</div><div class="s2"><span id="selCount">0</span> 项 · <span id="selSize">0 MB</span></div></div>
+      <div class="grow"></div>
+      <div class="s1" id="summaryHint">勾几项试试，不会真的删</div>
+      <button class="btn ghost" id="selectAll">全选放心项</button>
+      <button class="btn primary" id="copyBtn">复制清理计划</button>
+    </div>
+  </div>
+</section>
+
+<!-- HISTORY BY AGE -->
+<section id="history">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">04 / 时间清理</div><h2>多久没动的，才清？</h2></div>
+      <p>对话、项目工作区、附件、轨迹都在这里。阈值由你定，勾到哪一项也由你定；默认一项都不选。</p>
+    </div>
+
+    <div class="hist-panel">
+      <div class="hist-top">
+        <div class="hist-field">
+          <label>只清理早于</label>
+          <div class="seg" id="ageSeg">
+            <button data-age="30">30 天</button>
+            <button data-age="90" class="on">90 天</button>
+            <button data-age="180">180 天</button>
+            <button data-age="365">1 年</button>
+            <input id="ageCustom" type="number" min="7" max="3650" placeholder="自定义天数">
+          </div>
+        </div>
+        <div class="hist-field">
+          <label>范围</label>
+          <div class="chips" id="scopeChips"></div>
+        </div>
+      </div>
+
+      <div class="hist-bar">
+        <input class="hist-search" id="histSearch" placeholder="搜索会话 / 项目名…">
+        <div class="hist-summary" id="histSummary">还没选</div>
+        <div class="hist-actions">
+          <button class="btn ghost" id="histSelect">全选早于 90 天</button>
+          <button class="btn ghost" id="histClear">清空</button>
+          <button class="btn primary" id="histDownload" disabled>下载清理清单</button>
+        </div>
+      </div>
+
+      <div class="hist-list" id="histList"></div>
+      <div class="hist-foot">
+        下载的是 <b>plan.json</b>，不是删除。执行前还会再确认一次；命令会打印在下载后提示里。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REPORT -->
+<section id="report">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><div class="k">05 / 报告</div><h2>一张图看懂你的 AI</h2></div>
+      <p>这份报告可以保存、打印、发给朋友。所有数字来自本机，没上传。</p>
+    </div>
+    <div class="report">
+      <div>
+        <p class="quote" id="quote">…</p>
+        <div class="tiny muted" style="margin-top:18px">生成时间 <span id="genAt2">—</span> · 扫描范围 <span id="scope">—</span></div>
+      </div>
+      <ul class="report-list" id="reportList"></ul>
+    </div>
+    <div class="footnote">
+      <div><b>怎么算的：</b>只读目录和文件大小，不打开视频/图片/模型；只有“疑似重复”的候选会读内容做哈希确认。GB 是 Windows 口径（1 GB = 1024 MB），和资源管理器一致。</div>
+      <div><b>边界：</b>这是体检，不是清理。清单里“你决定”的项需要你自己判断；标“别碰”的项永远不会被本工具删除。换一个版本的 AI，目录结构可能变，报告会标注。</div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer">
+  <button class="close" id="drawerClose">✕</button>
+  <div class="tiny muted" id="dKicker">项目</div>
+  <h3 id="dTitle">—</h3>
+  <div class="dstat"><div><span>体积</span><b id="dSize">—</b></div><div><span>文件</span><b id="dFiles">—</b></div></div>
+  <div class="tiny muted">里面是什么</div>
+  <div class="dbar" id="dBar"></div>
+  <div class="tiny muted" id="dRoleText">—</div>
+  <div class="tiny muted" style="margin-top:22px">最大的子目录</div>
+  <ul class="dsub" id="dSub"></ul>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>/*__RELICS_DATA__*/</script>
+<script>
+(function(){
+  const D = window.__RELICS__ || {totals:{},homes:[],workspace:{},caches:[],litter:[]};
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const GiB = 1024**3, MiB = 1024**2;
+  const fmt = n => n>=GiB ? (n/GiB).toFixed(1)+' GB' : n>=MiB ? (n/MiB).toFixed(0)+' MB'
+    : n>=1024 ? Math.round(n/1024)+' KB' : (n>0 ? Math.round(n)+' B' : '0 B');
+  const gb = n => (n/GiB).toFixed(1);
+  const int = n => (n||0).toLocaleString('zh-CN');
+  const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const pct = (a,b) => b>0 ? Math.round(a/b*100) : 0;
+
+  const WS = D.workspace || {};
+  const T = D.totals || {};
+  const homes = D.homes || [];
+  const ws = WS;
+  const caches = D.caches || [];
+  const litter = D.litter || [];
+  const det = ws.detectors || {};
+  const dups = ws.dups || {groups:[],count:0,waste:0,confirmed_groups:0,confirmed_waste:0};
+  const roles = ws.roles || {};
+  const total = T.bytes || 0;
+
+  // ---------- hero
+  $('#totalGb').textContent = gb(total);
+  $('#genAt').textContent = (D.generated_at||'').slice(0,10).replace(/-/g,'.') + ' · 空间体检';
+  $('#genAt2').textContent = (D.generated_at||'').replace('T',' ').slice(0,16);
+  $('#fAgents').textContent = homes.length + ' 个';
+  $('#fFiles').textContent = int(T.files);
+  $('#fTime').textContent = (D.scan_seconds||ws.scan_seconds||0) + ' 秒';
+  $('#scope').textContent = (ws.root||'') + ' + ' + homes.map(h=>h.name).join(' / ');
+  $('#heroSub').innerHTML = `其中 <b>${gb(T.workspace||0)} GB</b> 在你的项目里——<b>${gb(roles.asset||0)} GB 是你的资产，我不会动</b>；真正值得收拾的，是 <b>${gb(roles.intermediate||0)} GB 过程副本</b>、<b>${gb(roles.build||0)} GB 可重建文件</b>，外加 <b>${gb(T.caches||0)} GB 工具缓存</b>。`;
+
+  // ---------- unreadable dirs: the total is a lower bound, say so
+  const skipped = D.skipped || {count:0, items:[]};
+  if (skipped.count > 0) {
+    const sn = $('#skipNote');
+    if (sn) {
+      sn.style.display = '';
+      sn.innerHTML = `有 <b>${int(skipped.count)}</b> 个目录这次没读进去（无权限 / 被占用 / 路径太长），它们的体积<b>没有算进</b>上面的总数——真实占用只会更多。`
+        + ((skipped.items||[]).length ? `<div class="tiny muted" style="margin-top:6px">${skipped.items.slice(0,3).map(esc).join(' · ')}</div>` : '');
+    }
+  }
+
+  // ---------- layer bar
+  const layers = [
+    {k:'家', v:T.homes||0, c:'#00E5FF', d:'AI 自己的数据'},
+    {k:'工地', v:T.workspace||0, c:'#0E8F63', d:'你的项目工作空间'},
+    {k:'缓存', v:T.caches||0, c:'#2F55D4', d:'工具下载缓存'},
+    {k:'盘根', v:T.litter||0, c:'#B36B00', d:'漏在 D 盘根目录的残留'},
+  ];
+  $('#layerbar').innerHTML = layers.map(l=>`<div style="width:${(l.v/total*100).toFixed(2)}%;background:${l.c}" title="${l.k}：${fmt(l.v)}（${pct(l.v,total)}%）"></div>`).join('');
+  $('#layerLegend').innerHTML = layers.map(l=>`<div class="lg"><i style="background:${l.c}"></i><b>${l.k} ${fmt(l.v)}</b><span>${pct(l.v,total)}% · ${l.d}</span></div>`).join('');
+
+  // ---------- quadrant
+  const homeClassBytes = c => homes.reduce((s,h)=>s+(h.items||[]).filter(i=>i.class===c).reduce((a,i)=>a+(i.bytes||0),0),0);
+  const fossilB = homeClassBytes('fossil');
+  const ashB = homeClassBytes('ash');
+  const relicB = homeClassBytes('relic');
+  const residueB = homeClassBytes('residue');
+  const cacheB = caches.reduce((s,c)=>s+(c.bytes||0),0);
+  const assetB = roles.asset||0;
+  const interB = roles.intermediate||0;
+  const buildB = roles.build||0;
+  const unknownB = roles.unknown||0;
+  const qpoints = [
+    {k:'资产', v:assetB, x:70, y:30, color:'#0E8F63', go:'#workspace', note:'视频/图片/模型/源文件'},
+    {k:'记忆', v:relicB, x:91, y:16, color:'#0B6B47', go:'#homes', note:'技能/插件/记忆'},
+    {k:'历史', v:fossilB, x:24, y:30, color:'#B36B00', go:'#homes', note:'会话/轨迹/快照'},
+    {k:'旧版', v:interB, x:24, y:80, color:'#FF3D6E', go:'#workspace', note:'旧版本/重复/备份'},
+    {k:'缓存', v:ashB+cacheB+buildB, x:74, y:74, color:'#2F55D4', go:'#clinic', note:'缓存/日志/构建'},
+    {k:'工具', v:residueB+unknownB, x:40, y:70, color:'#7A4DDB', go:'#homes', note:'工具链/其他'},
+  ];
+  const maxV = Math.max(...qpoints.map(p=>p.v), 1);
+  const quad = $('#quad');
+  const compact = window.innerWidth < 720;
+  qpoints.forEach(p=>{
+    const r = (compact?10:16) + (compact?26:44) * Math.sqrt(Math.max(0,p.v) / maxV);
+    const el = document.createElement('div');
+    el.className = 'bub';
+    el.style.cssText = `left:${p.x}%;top:${p.y}%;width:${r*2}px;height:${r*2}px;background:${p.color}`;
+    el.title = `${p.k}：${fmt(p.v)} · ${p.note}`;
+    el.dataset.go = p.go;
+    el.innerHTML = `<b>${p.k}</b>${r>=26?`<small>${fmt(p.v)}</small>`:''}`;
+    el.addEventListener('click',()=>{const t=$(p.go); if(t)t.scrollIntoView({behavior:'smooth'});});
+    quad.appendChild(el);
+  });
+  const actions = [
+    {c:'#0E8F63', label:'别动', v:assetB+relicB, note:'资产、记忆、技能', cost:'删了就丢', sev:'high'},
+    {c:'#B36B00', label:'归档', v:fossilB, note:'历史会话、轨迹、快照', cost:'旧记录不在列表', sev:'med'},
+    {c:'#2F55D4', label:'可清', v:ashB+cacheB+buildB, note:'缓存、日志、构建产物', cost:'重下 / 重建', sev:'low'},
+    {c:'#FF3D6E', label:'回收', v:interB+residueB+unknownB, note:'旧版本、重复、备份、其他', cost:'引用可能失效', sev:'med'},
+  ];
+  $('#qacts').innerHTML = actions.map(a=>`<div class="qact"><i style="background:${a.c}"></i><div><b style="font-family:var(--sans);font-size:13px">${a.label}</b><span>${a.note}</span><em class="qcost ${a.sev}">代价：${a.cost}</em></div><b>${fmt(a.v)}</b></div>`).join('');
+  const ages = [['<30d','30天内'],['30-90d','30–90天'],['90-180d','90–180天'],['>180d','180天以上']];
+  const ageVals = ages.map(([k])=> (ws.age&&ws.age[k])?ws.age[k].bytes:0);
+  const ageMax = Math.max(...ageVals,1);
+  $('#ages').innerHTML = ages.map(([k,label],i)=>`<div class="age"><em>${fmt(ageVals[i])}</em><div class="bar" style="height:${8+82*(ageVals[i]/ageMax)}%"></div><span>${label}</span></div>`).join('');
+  const recent = ageVals[0]+ageVals[1];
+  $('#ageNote').innerHTML = `最近 90 天产生了 <b>${fmt(recent)}</b>，占工作空间的 <b>${pct(recent,ws.bytes)}%</b>。按时间删会误伤，按象限判才准。`;
+
+  // ---------- homes
+  const classColor = {ash:'#B36B00',fossil:'#00E5FF',residue:'#6B7C83',relic:'#0E8F63',living:'#2F55D4'};
+  const classLabel = {ash:'可重建',fossil:'历史',residue:'残留',relic:'资产',living:'活体'};
+  const classPill = {ash:'safe',fossil:'care',residue:'care',relic:'never',living:'never'};
+  $('#homeCards').innerHTML = homes.map(h=>{
+    const items = (h.items||[]).slice(0,4);
+    const parts = Object.keys(classColor).map(c=>{
+      const v = (h.items||[]).filter(i=>i.class===c).reduce((s,i)=>s+i.bytes,0);
+      return v>0?`<div style="width:${(v/h.bytes*100).toFixed(1)}%;background:${classColor[c]}" title="${classLabel[c]} ${fmt(v)}"></div>`:'';
+    }).join('');
+    return `<article class="home">
+      <div class="top"><div><h3>${esc(h.name)} ${h.running?'<span class="pill care">运行中</span>':''}</h3><div class="vendor">${esc(h.vendor)} · ${h.files?int(h.files)+' 个文件':''}</div></div>
+      <div style="text-align:right"><div class="size num">${fmt(h.bytes)}</div><div class="tiny muted">${pct(h.bytes,total)}% 的总量</div></div></div>
+      <div class="path" title="${esc(h.path)}">${esc(h.path)}${h.same?'':' → '+esc(h.real_path)}</div>
+      <div class="hbar">${parts}</div>
+      <ul class="hitems">${items.map(i=>{
+        const sev = i.class==='ash'?'low':i.class==='residue'?'med':i.class==='fossil'?'high':'none';
+        const lab = sev==='none'?'不删':'后果';
+        const txt = (i.worst||'').replace(/^删了[，,：:；;]?\s*/,'');
+        return `<li><div class="hrow"><span class="nm"><span class="pill ${classPill[i.class]||'never'}">${classLabel[i.class]||''}</span>${esc(i.label)}<em>${esc(i.key)}</em></span><span class="sz">${fmt(i.bytes)}</span></div>
+        <div class="hcost ${sev}"><b>${lab}</b>${esc(txt)}</div></li>`;
+      }).join('')}</ul>
+    </article>`;
+  }).join('') || '<div class="muted">没扫到已安装的 AI。</div>';
+
+  // ---------- workspace roles
+  const roleMeta = [
+    {k:'asset', n:'资产（你的）', c:'#0E8F63', d:'视频、图片、设计源文件、模型、文档'},
+    {k:'intermediate', n:'过程副本', c:'#B36B00', d:'阶段图、旧版本、自动备份、草稿'},
+    {k:'build', n:'可重建', c:'#2F55D4', d:'node_modules、虚拟环境、缓存、构建产物'},
+    {k:'unknown', n:'其他', c:'#8A7DFF', d:'代码、脚本、看不清的文件'},
+  ];
+  $('#wsRootName').textContent = gb(ws.bytes||0);
+  $('#roleBar').innerHTML = roleMeta.map(r=>`<div style="width:${((roles[r.k]||0)/(ws.bytes||1)*100).toFixed(2)}%;background:${r.c}" title="${r.n} ${fmt(roles[r.k]||0)}"></div>`).join('');
+  $('#roleLegend').innerHTML = roleMeta.map(r=>`<div class="lg"><i style="background:${r.c}"></i><b>${r.n} ${fmt(roles[r.k]||0)}</b><span>${pct(roles[r.k]||0,ws.bytes)}%</span></div>`).join('');
+  $('#wsProjects').textContent = (ws.project_count|| (ws.projects||[]).length) + ' 个';
+  $('#wsFiles').textContent = int(ws.files);
+  const oldBytes = (ws.age&&ws.age['>180d']?ws.age['>180d'].bytes:0)+(ws.age&&ws.age['90-180d']?ws.age['90-180d'].bytes:0);
+  $('#wsOld').textContent = fmt(oldBytes);
+  $('#wsDup').textContent = dups.count + ' 组 / ' + fmt(dups.waste);
+
+  // ---------- treemap drill-down
+  const tree = $('#treemap');
+  const TREE = (ws.tree || []).slice();
+  const byPath = new Map(TREE.map(n => [n.path, n]));
+  const childrenOf = p => TREE.filter(n => n.parent === p && n.bytes > 0).sort((a, b) => b.bytes - a.bytes);
+  const roleColorNode = n => {
+    const r = n.roles || {};
+    const max = Object.keys(r).sort((a, b) => r[b] - r[a])[0] || 'unknown';
+    return {asset:'#0E8F63', intermediate:'#B36B00', build:'#2F55D4', unknown:'#7A4DDB'}[max] || '#7A4DDB';
+  };
+  function split(items, x, y, w, h, out){
+    if(!items.length) return;
+    if(items.length===1){ out.push({p:items[0],x,y,w,h}); return; }
+    const totalV = items.reduce((s,i)=>s+i.bytes,0);
+    let acc=0, cut=1;
+    for(let i=0;i<items.length-1;i++){ acc+=items[i].bytes; if(acc>=totalV/2){ cut=i+1; break; } }
+    const A = items.slice(0,cut), B = items.slice(cut);
+    const av = A.reduce((s,i)=>s+i.bytes,0);
+    const frac = av/totalV;
+    if(w>=h){ const wa=w*frac; split(A,x,y,wa,h,out); split(B,x+wa,y,w-wa,h,out); }
+    else { const ha=h*frac; split(A,x,y,w,ha,out); split(B,x,y+ha,w,h-ha,out); }
+  }
+  let tmPath = '';
+  function renderTree(){
+    const kids = childrenOf(tmPath).filter(n => !(tmPath === '' && (n.name.startsWith('.') || n.name === '_root')));
+    const nodes = kids.slice(0, 26);
+    const cur = byPath.get(tmPath);
+    const total = cur ? cur.bytes : (ws.bytes || kids.reduce((s,n)=>s+n.bytes,0));
+    const files = cur ? cur.files : (ws.files || kids.reduce((s,n)=>s+n.files,0));
+    $('#tmstat').textContent = `${fmt(total)} · ${int(files)} 个文件`;
+
+    let acc = '';
+    const segs = [];
+    if(tmPath){
+      for(const part of tmPath.split('\\')){ acc = acc ? acc + '\\' + part : part; segs.push({p:acc, n:part}); }
+    }
+    let crumb = tmPath ? `<button data-p="">全部</button>` : `<b>全部</b>`;
+    segs.forEach((s, i) => {
+      crumb += `<span class="csep">/</span>` + (i === segs.length - 1 ? `<b>${esc(s.n)}</b>` : `<button data-p="${esc(s.p)}">${esc(s.n)}</button>`);
+    });
+    $('#crumb').innerHTML = crumb;
+    $('#tmUp').disabled = !tmPath;
+
+    if(!nodes.length){
+      tree.innerHTML = `<div class="tm-empty">这一层没有更大的子目录，文件已经在最里面了。</div>`;
+    } else {
+      const rects = [];
+      split(nodes.slice().sort((a,b)=>b.bytes-a.bytes), 0, 0, 100, 100, rects);
+      tree.innerHTML = rects.map(r=>{
+        const area = r.w * r.h;
+        const fs = area>1400?26:area>700?19:area>300?15:area>120?12.5:11;
+        const showName = r.w>7 && r.h>6;
+        const showSize = r.w>13 && r.h>14;
+        return `<div class="tm" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;background:${roleColorNode(r.p)}"
+          data-path="${esc(r.p.path)}" title="${esc(r.p.path)} · ${fmt(r.p.bytes)} · 点击进入">
+          ${showName?`<div class="tn" style="font-size:${fs}px">${esc(r.p.name)}</div>`:''}
+          ${showSize?`<div class="ts">${fmt(r.p.bytes)} · ${pct(r.p.bytes,total)}%${area>700?` · ${int(r.p.files)} 个文件`:''}</div>`:''}
+        </div>`;
+      }).join('');
+    }
+
+    $('#topProjects').innerHTML = kids.map(n =>
+      `<div class="item" data-p="${esc(n.path)}"><span>${esc(n.name)}</span><b>${pct(n.bytes,total)}% · ${fmt(n.bytes)}</b></div>`).join('');
+  }
+
+  function goTree(p){
+    if(childrenOf(p).length){ tmPath = p; renderTree(); }
+    else toast('已经到最深层了');
+  }
+  tree.addEventListener('click', e=>{
+    const el = e.target.closest('.tm'); if(!el) return;
+    goTree(el.dataset.path);
+  });
+  $('#topProjects').addEventListener('click', e=>{
+    const el = e.target.closest('[data-p]'); if(!el) return;
+    goTree(el.dataset.p);
+  });
+  $('#crumb').addEventListener('click', e=>{
+    const b = e.target.closest('button[data-p]'); if(!b) return;
+    tmPath = b.dataset.p; renderTree();
+  });
+  $('#tmUp').addEventListener('click', ()=>{
+    const cur = byPath.get(tmPath);
+    tmPath = cur ? cur.parent : '';
+    renderTree();
+  });
+  renderTree();
+
+  // ---------- findings
+  const f = [
+    {h:'重复文件', v:dups.count+' 组', d:`同名同大小，合计 ${fmt(dups.waste)}；已逐字节确认 ${dups.confirmed_groups} 组`, c:'可能断旧引用；归档可还原'},
+    {h:'版本残骸', v:(det.version?det.version.count:0)+' 个', d:`文件名叫 _v1/final/副本 之类，合计 ${fmt(det.version?det.version.bytes:0)}`, c:'旧版不能再回退'},
+    {h:'自动备份', v:(det.app_backup?det.app_backup.count:0)+' 个', d:`软件自己存的备份（.skb/.bak），合计 ${fmt(det.app_backup?det.app_backup.bytes:0)}`, c:'少一个回退点'},
+    {h:'阶段目录', v:(det.stage?det.stage.count:0)+' 个', d:`_stages/_probe 这类过程目录，合计 ${fmt(det.stage?det.stage.bytes:0)}`, c:'旧阶段图不再保留'},
+  ];
+  $('#findings').innerHTML = f.map(x=>`<div class="finding"><div class="fh"><span>${x.h}</span><span>→</span></div><div class="fv">${x.v}</div><div class="fd">${x.d}</div><div class="fcost">代价：${x.c}</div></div>`).join('');
+
+  // ---------- duplicates
+  $('#dupSub').textContent = `${dups.count} 组 · 合计 ${fmt(dups.waste)} · 已确认 ${dups.confirmed_groups} 组 · 代价：可能断引用`;
+  const topDups = (dups.groups||[]).slice(0,6);
+  $('#dupList').innerHTML = topDups.map(g=>`<div class="dup">
+      <div class="dh"><span class="dn">${esc(g.name)}</span><span class="num">${g.count} 份</span></div>
+      <div class="dd">每份 ${fmt(g.bytes)} · 可省 <b>${fmt(g.waste)}</b> ${g.confirmed>1?'· 已确认同一内容':'· 待确认'} · 保留 1 份，其余归档</div>
+      <div class="dd" style="color:#FF8FA8;margin-top:4px">代价：旧路径可能失效；归档可还原</div>
+    </div>`).join('') || '<div class="muted small" style="padding:10px 0">没有发现同名同大小的重复。</div>';
+
+  // ---------- versions
+  const fams = (ws.versions||[]).slice(0,5);
+  $('#versionList').innerHTML = fams.map(v=>{
+    const items = (v.items||[]).slice(0,4).map(i=>esc(i.name)).join(' · ');
+    return `<div class="rowitem" style="grid-template-columns:1fr 110px">
+      <div class="t"><b>${esc(v.stem)}</b><span>${items}${v.count>4?' …':''} · 代价：旧版不能再回退</span></div>
+      <div class="sz">${v.count} 份 · ${fmt(v.bytes)}</div>
+    </div>`;
+  }).join('') || '<div class="muted small" style="padding:16px 24px">没有成族的版本文件。</div>';
+
+  // ---------- last batch
+  if(D.last_batch && D.last_batch.moved){
+    const b=D.last_batch;
+    $('#lastBatch').style.display='block';
+    if(b.purged){
+      $('#lastBatch').innerHTML=`最近批次 <b>${b.batch}</b> 已永久清空（原移动 ${b.moved} 项 / ${fmt(b.bytes)}）。回收区现在 <b>0 B</b>。`;
+    } else {
+    $('#lastBatch').innerHTML=`最近一次隔离：<b>${b.moved} 项</b> · <b>${fmt(b.bytes)}</b>${b.skipped?` · 跳过 ${b.skipped} 项`:''}${b.failed?` · 失败 ${b.failed} 项`:''}。${D.trash?`回收区共 <b>${fmt(D.trash.bytes)}</b>（${D.trash.batches} 批）；`:''}文件可还原，确认没问题再清空。还原：双击 <b>还原.cmd</b>。`;
+    }
+  }
+  if(D.pending_plans && D.pending_plans.length){
+    const p=D.pending_plans.map(x=>`<div>${x.label} <b>${x.count} 项 / ${fmt(x.bytes)}</b></div>`).join('');
+    $('#pendingPlans').style.display='flex';
+    $('#pendingPlans').innerHTML=`<div style="background:transparent;border:0;padding:0;margin-right:4px">待执行：</div>`+p+`<div style="background:transparent;border:0;padding:0">双击 <b>规整测试.cmd</b></div>`;
+  }
+
+  // ---------- clinic items
+  const safe=[], care=[], never=[];
+  const add=(arr,o)=>arr.push(Object.assign({severity:'low',cost:'可以重建，不影响现有数据'},o));
+  // home safe: ash
+  homes.forEach(h=>{
+    (h.items||[]).filter(i=>i.class==='ash').forEach(i=>add(safe,{
+      title:`${h.name} · ${i.label}`, path:i.path, size:i.bytes, count:i.files,
+      severity:'low', cost:(i.worst||'').replace(/^删了[，,：:；;]?\s*/,''),
+      why:`${i.desc} 删了会怎样：${i.worst}`
+    }));
+    (h.items||[]).filter(i=>i.class==='fossil').forEach(i=>add(care,{
+      title:`${h.name} · ${i.label}`, path:i.path, size:i.bytes, count:i.files,
+      severity:'high', cost:(i.worst||'').replace(/^删了[，,：:；;]?\s*/,''),
+      why:`${i.desc} 删了会怎样：${i.worst}`
+    }));
+  });
+  // workspace safe
+  const pyc = det.pycache || {count:0,bytes:0};
+  const pycSize = pyc.bytes, pycCount = pyc.count;
+  if(pycCount) add(safe,{title:'Python 缓存目录（__pycache__）',path:`${pycCount} 个目录，散在各项目里`,size:pycSize,count:pycCount,
+    severity:'low', cost:'下次运行自动重建，只损失几秒。', why:'Python 解释器自动生成的字节码缓存，删了下次运行会自动重建。不影响任何源码。'});
+  const empty = det.empty_dir||{count:0};
+  if(empty.count) add(safe,{title:'空目录',path:'项目里的空文件夹',size:0,count:empty.count,
+    severity:'low', cost:'没有数据损失，只是目录少几个。', why:'里面一个文件都没有。删掉只是让目录干净一点，不释放空间。'});
+  if(litter.length) add(safe,{title:'漏在 D 盘根目录的残留',path:litter.map(x=>x.name).join(' · '),size:litter.reduce((s,x)=>s+x.bytes,0),count:litter.length,
+    severity:'low', cost:'这些截图/探针不再保留；不影响你的作品。', why:'这些是 agent 工作台漏到盘根的截图、探针和缩略图目录。可以移回项目或删掉，不影响你的作品。'});
+  caches.forEach(c=>add(safe,{title:`工具缓存 · ${c.label}`,path:c.path,size:c.bytes,count:c.files,
+    severity:'low', cost:'下次装包/开浏览器会重新下载，可能花几分钟。', why:'下载缓存。删了下次装东西会重新下载，不影响项目文件、聊天记录和登录态。'}));
+  if(dups.confirmed_groups) add(care,{title:`确认重复的文件（${dups.confirmed_groups} 组）`,path:(dups.groups||[]).filter(g=>g.confirmed>1).slice(0,3).map(g=>g.name).join(' · '),size:dups.confirmed_waste,count:dups.confirmed_groups,
+    severity:'med', cost:'旧项目若引用被移走的那份路径，可能找不到图；归档可还原。', why:'逐字节确认内容一样。v0.2 暂不执行：移动副本可能让项目里的旧引用失效；等 v0.3 的“归档保路径”方案。'});
+  if(det.app_backup&&det.app_backup.count) add(care,{title:'软件自动备份（.skb / .bak）',path:(det.app_backup.items||[]).slice(0,3).map(i=>i.name).join(' · '),size:det.app_backup.bytes,count:det.app_backup.count,
+    severity:'med', cost:'少一个旧模型回退点；当前 .skp 不受影响。', why:'SketchUp 等软件自动存的上一版。v0.2 暂不执行：等确认“当前文件 + 最新备份”都完好后再归档旧备份。'});
+  // care
+  if(det.version&&det.version.count) add(care,{title:'旧版本文件（_v1/final/副本）',path:(det.version.items||[]).slice(0,3).map(i=>i.name).join(' · '),size:det.version.bytes,count:det.version.count,
+    severity:'med', cost:'这个旧版不能再回退；最新版和终版仍在。', why:'同一份东西的历史版本。建议保留最新一份和你点名的“终版”，其余归档。'});
+  if(det.stage&&det.stage.count) add(care,{title:'阶段目录（_stages / _probe）',path:(det.stage.items||[]).slice(0,3).map(i=>i.path).join(' · '),size:det.stage.bytes,count:det.stage.count,
+    severity:'med', cost:'旧阶段图不再保留；成品不受影响。', why:'AI 干活时的中间阶段图。最终成品不在里面；确认不再重做即可归档。'});
+  if(det.build&&det.build.count) add(care,{title:'依赖与构建（node_modules / venv / dist）',path:(det.build.items||[]).filter(i=>!/^__pycache__$/.test(i.name)).slice(0,4).map(i=>i.name).join(' · '),size:Math.max(0,det.build.bytes-pycSize),count:det.build.count-pycCount,
+    severity:'med', cost:'下次要重新安装/构建，可能几十分钟。', why:'删了要重新安装或重新构建；能省空间，但会花时间。建议一次只清一个项目。'});
+  if(dups.count>dups.confirmed_groups) add(care,{title:'疑似重复（还没哈希确认）',path:`${dups.count-dups.confirmed_groups} 组`,size:dups.waste-dups.confirmed_waste,count:dups.count-dups.confirmed_groups,
+    severity:'high', cost:'内容不一定一样，误删可能丢文件。', why:'只是同名同大小，内容不一定一样。确认之前不要动。'});
+  // never
+  add(never,{title:'你的视频、图片、模型、文档',path:`${fmt(roles.asset||0)}`,size:roles.asset||0,count:0,
+    severity:'none', cost:'你的作品：永不删除。', why:'这些是资产。本工具永远不会把它们放进删除队列，只会帮你找重复和旧版。'});
+  add(never,{title:'聊天记录与记忆',path:'在「你决定」里逐项列出',size:0,count:0,
+    severity:'high', cost:'删了不能 resume，也不能再问“上次那个方案”。', why:'删了就不能 resume，也不能再问“上次那个方案”。要清也必须你先逐项点名。'});
+  add(never,{title:'登录态、配置、插件、技能',path:'credentials / settings / plugins / skills',size:0,count:0,
+    severity:'none', cost:'删了要重新登录/重装：永不碰。', why:'删了要重新登录、重新安装。永远不碰。'});
+  function homeSizeByClass(c){ return homes.reduce((s,h)=>s+(h.items||[]).filter(i=>i.class===c).reduce((a,i)=>a+i.bytes,0),0); }
+
+  const groups = {safe,care,never};
+  const state = {tab:'safe', sel:new Set()};
+  const tabsEl = $('#tabs');
+  const labels = {safe:'放心清',care:'你决定',never:'别碰'};
+  tabsEl.innerHTML = ['safe','care','never'].map(k=>`<button class="tab ${k==='safe'?'on':''}" data-tab="${k}">${labels[k]}<span class="n">${groups[k].length} 项 · ${fmt(groups[k].reduce((s,x)=>s+x.size,0))}</span></button>`).join('');
+  tabsEl.addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(!b)return; state.tab=b.dataset.tab; $$('.tab').forEach(t=>t.classList.toggle('on',t===b)); renderClinic(); });
+
+  function renderClinic(){
+    const arr = groups[state.tab]||[];
+    $('#clinicList').innerHTML = arr.map((x,i)=>{
+      const locked = state.tab==='never';
+      const on = state.sel.has(state.tab+':'+i);
+      return `<div class="crow" data-k="${state.tab}:${i}">
+        <div class="ck ${locked?'lock':''} ${on?'on':''}" role="checkbox" aria-checked="${on}" tabindex="0">${on?'✓':locked?'🔒':''}</div>
+        <div class="t"><b>${esc(x.title)}</b><p>${esc(x.path||'')}</p>
+          <p class="cost-line ${x.severity}"><b>代价</b>${esc((x.cost||'').replace(/^删了[，,：:；;]?\s*/,''))}</p>
+          <div class="more">${esc(x.why||'')}</div>
+        </div>
+        <div class="sz">${x.size?fmt(x.size):'—'}</div>
+        <button class="exp" aria-label="展开">⌄</button>
+      </div>`;
+    }).join('') || '<div class="muted" style="padding:30px">没有这一类。</div>';
+    $('#clinicList').querySelectorAll('.crow').forEach(el=>{
+      el.querySelector('.exp').addEventListener('click',()=>el.classList.toggle('open'));
+      const ck = el.querySelector('.ck');
+      ck.addEventListener('click',()=>toggle(el.dataset.k));
+      ck.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle(el.dataset.k)}});
+    });
+    updateSummary();
+  }
+  function toggle(key){
+    if(key.startsWith('never:')) { toast('这一类永远不会被删除'); return; }
+    if(state.sel.has(key)) state.sel.delete(key); else state.sel.add(key);
+    renderClinic();
+  }
+  function selectedItems(){
+    const out=[];
+    state.sel.forEach(k=>{ const [t,i]=k.split(':'); out.push({tab:t,item:groups[t][+i]}); });
+    return out;
+  }
+  function updateSummary(){
+    const s = selectedItems();
+    $('#selCount').textContent = s.length;
+    $('#selSize').textContent = fmt(s.reduce((a,x)=>a+(x.item.size||0),0));
+    const other = s.filter(x=>x.tab!==state.tab).length;
+    $('#summaryHint').textContent = s.length
+      ? (other ? `已选 ${s.length} 项，其中 ${other} 项在其他分组；本版不会执行` : '这一版只生成计划，不会执行；同类项有重叠，合计为估算')
+      : '勾几项试试，不会真的删';
+    const allSafe = groups.safe.length>0 && groups.safe.every((_,i)=>state.sel.has('safe:'+i));
+    $('#selectAll').textContent = allSafe ? '取消全选' : '全选放心项';
+    $('#copyBtn').disabled = s.length===0;
+    $('#copyBtn').style.opacity = s.length? 1 : .45;
+  }
+  $('#selectAll').addEventListener('click',()=>{
+    const allSafe = groups.safe.length>0 && groups.safe.every((_,i)=>state.sel.has('safe:'+i));
+    if(allSafe){ groups.safe.forEach((_,i)=>state.sel.delete('safe:'+i)); }
+    else { groups.safe.forEach((_,i)=>state.sel.add('safe:'+i)); }
+    renderClinic();
+  });
+  $('#copyBtn').addEventListener('click',()=>{
+    const s = selectedItems(); if(!s.length){ toast('先勾几项'); return; }
+    const lines = s.map((x,i)=>`${i+1}. ${x.item.title}${x.item.path?`（${x.item.path}）`:''} — ${x.item.size?fmt(x.item.size):'0'}`);
+    const text = `我在「Agent空间清理」里勾了 ${s.length} 项，合计约 ${fmt(s.reduce((a,x)=>a+(x.item.size||0),0))}。请逐项处理：能归档的先归档到 _archive，不要直接永久删除。\n\n${lines.join('\n')}\n\n处理前先告诉我每一项会发生什么；遇到不确定的就跳过。`;
+    copy(text).then(()=>toast('清理计划已复制，本版不会执行'));
+  });
+  function copy(t){
+    if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).catch(()=>fallback(t));
+    return Promise.resolve(fallback(t));
+  }
+  function fallback(t){ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy')}catch(e){} ta.remove(); }
+  function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),2200); }
+
+  // ---------- history by age
+  const HIST = D.history || {items:[], roots:[], total:0};
+  const histItems = (HIST.items||[]).filter(i=>i.bytes>0 || i.files>0);
+  let histAge = 90, histScope = 'all', histQuery = '';
+  const histSel = new Set();
+  const HIST_COST = {对话:'删了不能 resume，也不能再问上次',项目:'项目工作区删了要重做；成品不在里面',附件:'对话里引用的图片/文件会打不开',轨迹:'查不到当时为什么这么干',日志:'少一段排障记录'};
+  if(!histItems.length){
+    $('#histList').innerHTML = `<div class="hist-empty">这次扫描没有发现历史数据。先跑一次体检，或换一台有对话记录的机器。</div>`;
+  }
+  const scopeDefs = [['all','全部'],['对话','对话'],['项目','项目'],['附件','附件'],['轨迹','轨迹']];
+  $('#scopeChips').innerHTML = scopeDefs.map(([k,label])=>{
+    const n = k==='all'?histItems.length:histItems.filter(i=>i.scope===k).length;
+    return `<button data-scope="${k}" class="${k===histScope?'on':''}">${label} ${n}</button>`;
+  }).join('');
+
+  function histFiltered(){
+    const q = histQuery.trim().toLowerCase();
+    return histItems.filter(i => (histScope==='all'||i.scope===histScope) &&
+      (!q || `${i.name} ${i.owner_name||''}`.toLowerCase().includes(q)));
+  }
+
+  function histSummary(){
+    const selected = histItems.filter(i=>histSel.has(i.path));
+    const bytes = selected.reduce((s,i)=>s+i.bytes,0);
+    const filtered = histFiltered();
+    const eligible = filtered.filter(i=>i.age_days>=histAge);
+    const ebytes = eligible.reduce((s,i)=>s+i.bytes,0);
+    $('#histSummary').innerHTML = `已选 <b>${selected.length}</b> 项 · <b>${fmt(bytes)}</b><span> ／ 共 ${histItems.length} 段 · 当前范围 ${filtered.length} 段</span>`;
+    $('#histSelect').textContent = `全选早于 ${histAge} 天（${eligible.length} 项 / ${fmt(ebytes)}）`;
+    $('#histDownload').disabled = selected.length === 0;
+  }
+
+  function renderHistory(){
+    const filtered = histFiltered();
+    $('#histList').innerHTML = filtered.map(i=>{
+      const old = i.age_days >= histAge;
+      return `<label class="hist-item ${old?'old':'newer'}" data-path="${esc(i.path)}">
+        <input type="checkbox" data-path="${esc(i.path)}" ${histSel.has(i.path)?'checked':''}>
+        <div><div class="hname">${esc(i.name)}</div><div class="hmeta">${esc(i.owner_name||i.owner)} · ${esc(i.scope)} · 最后活动 ${i.newest}</div></div>
+        <div class="hage">${i.age_days} 天前</div>
+        <div class="hsize">${fmt(i.bytes)}</div>
+        <div class="hcost">代价：${HIST_COST[i.scope]||'删了不能恢复'}</div>
+      </label>`;
+    }).join('') || `<div class="hist-empty">这个范围没有历史项。</div>`;
+    histSummary();
+  }
+
+  $('#ageSeg').addEventListener('click', e=>{
+    const b = e.target.closest('button[data-age]'); if(!b) return;
+    histAge = +b.dataset.age;
+    $('#ageCustom').value = '';
+    $('#ageSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+    renderHistory();
+  });
+  $('#ageCustom').addEventListener('input', e=>{
+    const v = Math.max(1, Math.min(3650, parseInt(e.target.value||'0',10)||0));
+    if(!v) return;
+    histAge = v;
+    $('#ageSeg').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+    renderHistory();
+  });
+  $('#scopeChips').addEventListener('click', e=>{
+    const b = e.target.closest('button[data-scope]'); if(!b) return;
+    histScope = b.dataset.scope;
+    $('#scopeChips').querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+    renderHistory();
+  });
+  $('#histList').addEventListener('change', e=>{
+    const cb = e.target.closest('input[type=checkbox]'); if(!cb) return;
+    if(cb.checked) histSel.add(cb.dataset.path); else histSel.delete(cb.dataset.path);
+    histSummary();
+  });
+  $('#histSelect').addEventListener('click', ()=>{
+    histFiltered().filter(i=>i.age_days>=histAge).forEach(i=>histSel.add(i.path));
+    renderHistory();
+  });
+  $('#histClear').addEventListener('click', ()=>{
+    histSel.clear(); renderHistory();
+  });
+  $('#histSearch').addEventListener('input', e=>{
+    histQuery = e.target.value || ''; renderHistory();
+  });
+  $('#histDownload').addEventListener('click', ()=>{
+    const selected = histItems.filter(i=>histSel.has(i.path));
+    if(!selected.length) return;
+    const roots = {
+      homes: (D.homes||[]).map(h=>h.path),
+      workspace: (D.workspace||{}).root,
+      caches: [],
+      litter: (D.litter||[]).map(x=>x.path)
+    };
+    const plan = {
+      schema: 1, created_at: new Date().toISOString(), select: 'history', roots,
+      total_bytes: selected.reduce((s,i)=>s+i.bytes,0),
+      total_files: selected.reduce((s,i)=>s+i.files,0),
+      items: selected.map(i=>({id:i.path, kind:i.kind, label:`${i.owner_name} · ${i.name}`,
+        src:i.path, owner:i.owner, bytes:i.bytes, files:i.files,
+        action:'quarantine', reason:`按时间清理：最后活动 ${i.newest}`}))
+    };
+    const blob = new Blob([JSON.stringify(plan,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'history-plan.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+    toast('已下载 history-plan.json；用 apply 执行，先预览再确认。');
+  });
+  renderHistory();
+
+  // ---------- report list
+  const oldest = ws.age&&ws.age['>180d']?ws.age['>180d'].bytes:0;
+  const biggestDup = (dups.groups||[])[0];
+  const maxf = ws.max_file, oldf = ws.oldest;
+  $('#reportList').innerHTML = [
+    ['最大的单件', maxf?`${maxf.name} · ${fmt(maxf.bytes)}`:'—'],
+    ['最老的一份', oldf?`${oldf.name} · ${oldf.date}`:'—'],
+    ['超过 180 天', `${fmt(oldest)} 没动过`],
+    ['最大的重复', biggestDup?`${biggestDup.name} · ${biggestDup.count} 份`:'没有重复'],
+    ['项目身份', D.workbuddy_projects?`${D.workbuddy_projects.dirs} 个目录 = ${D.workbuddy_projects.unique} 个项目`:'—'],
+    ['真正能收拾', `${fmt((roles.intermediate||0)+(roles.build||0)+(T.caches||0))} 过程副本 + 可重建 + 缓存`],
+  ].map(r=>`<li><span>${r[0]}</span><b>${r[1]}</b></li>`).join('');
+
+  $('#quote').innerHTML = `你的 AI 用了几个月，在硬盘上留下 <em>${gb(total)} GB</em>。其中大部分是你的作品和素材；真正该收拾的，是作品旁边的重复、旧版、中间过程，还有下载缓存。`;
+
+  // ---------- drawer
+  function openProject(p){
+    $('#dKicker').textContent = '项目';
+    $('#dTitle').textContent = p.name;
+    $('#dSize').textContent = fmt(p.bytes);
+    $('#dFiles').textContent = int(p.files);
+    const rr = p.roles||{}, sum = Object.values(rr).reduce((a,b)=>a+b,0)||1;
+    $('#dBar').innerHTML = roleMeta.map(m=>`<div style="width:${((rr[m.k]||0)/sum*100).toFixed(1)}%;background:${m.c}"></div>`).join('');
+    $('#dRoleText').textContent = roleMeta.filter(m=>rr[m.k]).map(m=>`${m.n} ${fmt(rr[m.k])}`).join(' · ');
+    $('#dSub').innerHTML = (p.sub||[]).map(s=>`<li><span>${esc(s.name)}</span><b class="num">${fmt(s.bytes)}</b></li>`).join('') || '<li class="muted">没有更细的目录</li>';
+    $('#overlay').classList.add('on'); $('#drawer').classList.add('on');
+  }
+  const closeDrawer=()=>{$('#overlay').classList.remove('on');$('#drawer').classList.remove('on')};
+  $('#drawerClose').addEventListener('click',closeDrawer); $('#overlay').addEventListener('click',closeDrawer);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
+
+  // ---------- nav
+  const secs = ['overview','homes','workspace','clinic','report'];
+  const io = new IntersectionObserver(es=>{
+    es.forEach(e=>{ if(e.isIntersecting){ $$('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id)); } });
+  },{rootMargin:'-30% 0px -60% 0px'});
+  secs.forEach(id=>{const el=document.getElementById(id); if(el) io.observe(el)});
+
+  renderClinic();
+
+  const h = location.hash.replace(/^#/, '');
+  const params = new URLSearchParams(h.includes('=') ? h : location.search.replace(/^\?/, ''));
+  const only = params.get('only');
+  if(only){
+    ['overview','homes','workspace','clinic','report'].forEach(id=>{ const el=document.getElementById(id); if(el && id!==only) el.style.display='none'; });
+    window.scrollTo(0,0);
+  }
+  const sec = params.get('sec');
+  if(sec){ const el=document.getElementById(sec); if(el){ document.documentElement.style.scrollBehavior='auto'; setTimeout(()=>el.scrollIntoView(),60); } }
+})();
+</script>
+</body>
+</html>

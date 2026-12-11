@@ -1,0 +1,21 @@
+# runtime output
+out/
+_relic_trash/
+manifest-*.json
+plan-*.json
+scan*.json
+report.html
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# os
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# local
+*.log
+.env
