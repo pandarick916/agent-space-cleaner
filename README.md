@@ -82,6 +82,8 @@ start "" "%USERPROFILE%\AgentSpaceClean\out\report.html"
 
 Both steps are read-only. The report is a single local HTML file.
 
+> **Note on language:** the documentation is English, but the generated report and the CLI output are currently in Chinese. An English UI is not implemented yet.
+
 ---
 
 ## Commands
