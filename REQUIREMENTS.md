@@ -1,17 +1,17 @@
-# 运行要求
+# Requirements
 
-| 项 | 要求 |
+| Item | Requirement |
 |---|---|
-| 系统 | Windows 10 / 11（当前版本只支持 Windows） |
-| WorkBuddy | 5.9+（专家 / Skill 机制） |
-| Python | 3.9+，建议 3.11；只用标准库 |
-| 权限 | 对所选工作区、Agent 家目录、工具缓存有读写权限；执行隔离需要移动文件 |
-| 网络 | 不需要；报告、扫描、隔离全部本地 |
-| 空间 | 隔离不释放空间；清空回收区后才释放 |
-| 扫描耗时 | 典型 15–20 GB 家目录 + 50 GB 工地约 12–15 秒（SSD，实际取决于文件数） |
+| OS | Windows 10 / 11 (this version is Windows-only) |
+| WorkBuddy | 5.9+ (expert / skill mechanism) |
+| Python | 3.9+, 3.11 recommended; standard library only |
+| Permissions | Read/write on the selected workspace, agent home directories and tool caches; quarantining moves files |
+| Network | Not required; report, scan and quarantine are entirely local |
+| Disk | Quarantining frees nothing; space is released only after the quarantine area is purged |
+| Scan time | A typical 15–20 GB home plus a 50 GB project takes about 12–15 s (SSD; actual time depends on file count) |
 
-## 不支持的场景
+## Not supported
 
-- macOS / Linux：路径、junction、盘符逻辑不同，未适配。
-- 需要管理员权限的系统目录：默认跳过，不尝试提权。
-- 正在被进程占用的文件：跳过并写原因，不强删。
+- macOS / Linux: path, junction and drive-letter semantics differ; not adapted.
+- System directories that need administrator rights: skipped by default, never attempt escalation.
+- Files locked by a running process: skipped with a stated reason, never force-deleted.

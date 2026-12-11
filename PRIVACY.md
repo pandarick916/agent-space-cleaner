@@ -1,8 +1,8 @@
-# 数据与隐私
+# Data and privacy
 
-- **不上传、不联网。** 扫描、报告、隔离、清空全部在本机完成。
-- 报告是本地单文件 HTML，内嵌文件路径、大小、时间；**分享报告前请自行检查路径是否包含隐私信息**。
-- 不读取文件内容，只读文件大小、时间、路径；只有“确认重复”候选会逐字节比对。
-- 不读取聊天内容、不解析数据库；只按文件/目录聚合。
-- 清空回收区是永久删除；执行前必须用户明确确认。
-- 卸载专家不会删除已生成的报告或隔离区；需要用户手动清理。
+- **No upload, no network.** Scanning, reporting, quarantining and purging all happen on the local machine.
+- The report is a single local HTML file with file paths, sizes and timestamps embedded. **Check the paths for anything private before sharing a report.**
+- File contents are never read — only size, timestamp and path. Byte-by-byte comparison happens only for "confirmed duplicate" candidates.
+- Chat content is not read and no database is parsed; everything is aggregated by file and directory.
+- Purging the quarantine area is permanent deletion and requires explicit user confirmation before it runs.
+- Uninstalling the expert does not delete generated reports or quarantine areas; remove them manually.

@@ -1,165 +1,164 @@
 ---
 name: agent-space-cleaner
-description: Agent 工作空间清理与文件整理。扫描 WorkBuddy / DSH / Codex / Claude Code / CodeBuddy 的家目录、用户项目工地、工具缓存三层足迹，生成单文件可视化报告；按类型、时间、风险让用户自己勾选；只做可还原隔离，确认后才永久清空。当用户说 AI 占空间、越用越卡、C/D 盘不够、清缓存/日志/旧会话/旧版本/重复文件、要清理清单、问某个目录能不能删时使用。
+description: Agent workspace cleanup and file tidy-up. Scans the home directories, user project folders and tool caches of WorkBuddy / DSH / Codex / Claude Code / CodeBuddy across three layers, generates a single-file visual report, lets the user tick items by type, time and risk, and only ever quarantines in a reversible way — permanent deletion happens only after explicit confirmation. Use when the user says AI is eating disk space, the machine is getting slow, C/D drive is full, wants to clear caches / logs / old sessions / old versions / duplicates, asks for a cleanup list, or asks whether a particular folder can be deleted.
 ---
 
-# 文件整理（Agent空间自清理）
+# File tidy-up (Agent Space Cleaner)
 
-## 一句话
+## One line
 
-**先看清 Agent 在你电脑上留了什么，再让用户自己决定清什么；只隔离、不默认删除。**
+**See what the agent leaves on the user's computer first, then let the user decide what to clean; quarantine only, never delete by default.**
 
-## 能力
+## Capabilities
 
-| 能力 | 产物 | 是否改数据 |
+| Capability | Output | Modifies data |
 |---|---|---|
-| 只读体检 | 单文件 HTML 报告 + `scan.json` | 否 |
-| 清理计划 | `plan-*.json`（逐文件，含原因/代价） | 否 |
-| 执行前审计 | 路径/存在性/链接/保留项检查 | 否 |
-| 彩排 | 复制到演练区，隔离→还原→哈希 | 否（只动副本） |
-| 隔离 | `_relic_trash` + manifest | 是（可还原） |
-| 永久清空 | 删除回收区 | 是（不可逆，需明确确认） |
+| Read-only audit | single-file HTML report + `scan.json` | no |
+| Cleanup plan | `plan-*.json` (per file, with reason and cost) | no |
+| Pre-execution audit | path / existence / link / keep-list checks | no |
+| Rehearsal | copy to a drill area, quarantine → restore → hash | no (copies only) |
+| Quarantine | `_relic_trash` + manifest | yes (reversible) |
+| Permanent purge | delete the quarantine area | yes (irreversible, explicit confirmation required) |
 
-## 路径约定
+## Path conventions
 
-- `<skill>`：本 SKILL.md 所在目录（WorkBuddy 会自动替换）。
-- 输出目录统一用 `%USERPROFILE%\AgentSpaceClean\out`，不要写进技能目录。不带 `--outdir` 时默认就写这里。
-- 脚本：`<skill>\scripts\relic.py`；模板：`<skill>\scripts\template.html`。
-- `status` / `restore --latest` / `purge --all` 会自己认这个输出目录（也认技能目录下的 `out\`）；`status` 第一行会打印用的是哪份体检数据。
-- 不带子命令直接跑 `relic.py` 等于 `all`：只读体检 + 出报告，工地把当前目录当项目根。
+- `<skill>`: the directory containing this SKILL.md (WorkBuddy substitutes it automatically).
+- Output goes to `%USERPROFILE%\AgentSpaceClean\out` by default. Never write into the skill directory. This is also the default when `--outdir` is omitted.
+- Script: `<skill>\scripts\relic.py`; template: `<skill>\scripts\template.html`.
+- `status` / `restore --latest` / `purge --all` resolve that output directory on their own (they also accept `out\` under the skill directory); the first line of `status` tells you which scan it is reading.
+- Running `relic.py` with no subcommand is equivalent to `all`: read-only audit plus report, with the current directory as the project root.
 
-## 一、只读体检
+## 1. Read-only audit
 
 ```bat
 set OUT=%USERPROFILE%\AgentSpaceClean\out
 mkdir "%OUT%" 2>nul
-python "<skill>\scripts\relic.py" all --workspace "D:\你的项目" --outdir "%OUT%" --html "%OUT%\report.html" --fresh
+python "<skill>\scripts\relic.py" all --workspace "D:\your-project" --outdir "%OUT%" --html "%OUT%\report.html" --fresh
 ```
 
-打开 `report.html`，讲清：
+Open `report.html` and explain:
 
-1. 总足迹、家/工地/缓存三层占比。
-2. 工地资产占比——这部分永远不动。
-3. 四象限：右上别动、左上归档、右下可清、左下回收。
-4. 每项的“删除代价”低/中/高。
-5. 如果报告顶部出现「有 N 个目录这次没读进去」，先说明**总数是下限**：真实占用只会更多；这些目录通常是没权限（系统保护）、被程序占用、或路径太长。
+1. Total footprint, and the split across home / project / cache.
+2. Project asset share — this part is never touched.
+3. Four quadrants: top-right keep, top-left archive, bottom-right clearable, bottom-left reclaimable.
+4. Each item's delete cost: low / medium / high.
+5. If the report header says "N directories could not be read", say up front that **the total is a lower bound**: the real footprint can only be larger. Those directories are usually permission-protected, locked by a running program, or on very long paths.
 
-## 二、清理计划
+## 2. Cleanup plan
 
 ```bat
-:: 缓存/日志/空目录/pycache
+:: caches / logs / empty dirs / pycache
 python "<skill>\scripts\relic.py" plan --select safe --scan "%OUT%\scan.json" --out "%OUT%\plan.json"
 
-:: 项目组：备份 + 重复 + 旧版本 + 阶段目录
+:: project group: backups + duplicates + old versions + stage folders
 python "<skill>\scripts\relic.py" plan --select project --scan "%OUT%\scan.json" --out "%OUT%\plan-project.json"
 ```
 
-规则：
+Rules:
 
-- `safe`：只选可重建的缓存/日志/空目录/pycache。
-- `project`：只选有“更新版/终版”的旧文件、旧备份、已确认重复、阶段目录。
-- 最新版、终版、当前 `.skp`、同组保留副本永远不进计划。
-- 阶段目录 / 盘根残留里只要出现源文件（.psd/.skp/.blend）、模型（.safetensors 等）、文档（.pdf 等），整个目录不进计划，列在计划的 `held_back` 里；`apply` 执行前还会再拦一次。这是「不整目录搬走资产」的硬规则。
-- 计划是 JSON，不是删除动作。
+- `safe`: only rebuildable caches / logs / empty directories / pycache.
+- `project`: only old files that have a newer or final version, old backups, confirmed duplicates, and stage folders.
+- The latest version, the final version, the currently open `.skp`, and the kept copy of a group never enter a plan.
+- If a stage folder or drive-root residue contains source files (.psd / .skp / .blend), models (.safetensors and similar) or documents (.pdf and similar), the whole directory is kept out of the plan and listed under `held_back`; `apply` checks again before executing. This is the hard rule against "moving a whole folder of assets away".
+- A plan is JSON, not a delete action.
 
-## 三、执行前三关
+## 3. Three gates before execution
 
-### 关 1：审计
+### Gate 1: audit
 
 ```bat
 python "<skill>\scripts\relic.py" audit --plan "%OUT%\plan-project.json" --keep "%OUT%\keep-project.json"
 ```
 
-必须看到“全部通过”。有冲突就停，不要改计划硬上。
+You must see "all passed". On any conflict, stop — do not edit the plan and force it through.
 
-### 关 2：彩排
+### Gate 2: rehearsal
 
 ```bat
 python "<skill>\scripts\relic.py" rehearse --plan "%OUT%\plan-project.json" --max-mb 200
 ```
 
-必须看到 `PASS n/n，哈希全等；原件未动`。
+You must see `PASS n/n, hashes all equal; originals untouched`.
 
-### 关 3：用户明确同意
+### Gate 3: explicit user consent
 
-- 展示计划：项数、总大小、每类代价。
-- 用户说“执行/可以/清”才执行。
-- 用户没明确说，只给计划，不动。
+- Show the plan: item count, total size, cost per category.
+- Execute only after the user says "execute / go ahead / clean".
+- If the user has not said it explicitly, hand over the plan and do nothing.
 
-## 四、执行隔离
+## 4. Execute the quarantine
 
 ```bat
 python "<skill>\scripts\relic.py" apply --plan "%OUT%\plan-project.json" --yes
 ```
 
-- 同盘只 rename；跨盘 copy→verify→remove。
-- junction 按真实路径处理。
-- 运行中的 Agent 文件自动跳过。
-- 每项写进 `manifest-*.json`，可还原。
+- Same volume: rename only. Cross volume: copy → verify → remove.
+- Junctions are resolved to their real path.
+- Files belonging to a running agent are skipped automatically.
+- Every item is written to `manifest-*.json` and can be restored.
 
-## 五、回测
+## 5. Verify
 
 ```bat
-python "<skill>\scripts\relic.py" scan --workspace "D:\你的项目" --out "%OUT%\scan-after.json"
+python "<skill>\scripts\relic.py" scan --workspace "D:\your-project" --out "%OUT%\scan-after.json"
 ```
 
-对照：
+Compare:
 
-- 总量下降。
-- 当前 `.skp` / 最新版 / 终版仍在。
-- 计划内文件残留 0。
-- 失败/跳过原因清楚。
+- Total size went down.
+- The current `.skp` / latest version / final version is still there.
+- Zero planned files left behind.
+- Every failure or skip has a stated reason.
 
-如果 `verify.py` 不在技能包里，用 `scan` 的前后总量 + 资产 + 保留项人工核对。
+If `verify.py` is not part of the skill package, reconcile manually using the scan totals before and after plus the keep list.
 
-## 六、永久清空
+## 6. Permanent purge
 
-只有用户明确说“清空回收区 / PURGE”：
+Only when the user explicitly says "empty the quarantine area / PURGE":
 
 ```bat
 python "<skill>\scripts\relic.py" purge --all --yes
 ```
 
-- 执行前后记录 C/D 剩余空间。
-- 名义删除量和系统实测释放量分开报。
-- 清空不可逆；执行前让用户确认清单。
-- `purge --all` 会把「没有清单的旧批次」也列出来（1.0.4 及更早的清单覆盖问题留下的），确认后一起清空；10 分钟内可能还在写入的批次会跳过。
+- Record free space on C/D before and after.
+- Report nominal deleted size and OS-measured freed space separately.
+- Purge is irreversible; show the list for confirmation before executing.
 
-## 七、历史清理（对话/项目/附件/轨迹）
+## 7. History cleanup (sessions / projects / attachments / traces)
 
-在报告「时间清理」里：
+In the "time cleanup" section of the report:
 
-- 阈值：30 / 90 / 180 / 365 天或自定义。
-- 范围：全部 / 对话 / 项目 / 附件 / 轨迹。
-- 逐条勾，或“全选早于 X 天”。
-- 下载 `history-plan.json`，先 `apply` 预演，再加 `--yes`。
+- Threshold: 30 / 90 / 180 / 365 days or custom.
+- Scope: everything / sessions / projects / attachments / traces.
+- Tick item by item, or "select everything older than X days".
+- Download `history-plan.json` and run `apply` as a rehearsal first, then add `--yes`.
 
-不要自动全选；默认一项都不选。
+Never select everything automatically; the default is nothing selected.
 
-## 八、故障处理
+## 8. Troubleshooting
 
-| 现象 | 处理 |
+| Symptom | Handling |
 |---|---|
-| `WinError 17` 跨盘 | 源是指向另一盘的 junction；脚本已用 realpath，确认版本 ≥1.0 |
-| 移动失败但源还在 | 正常保护：同盘只 rename，失败不复制；换时间/关程序再试 |
-| 清空后残留 | 长路径；用 `\\?\` 或 `rd /s /q` 清回收区目录 |
-| 计划里出现当前文件 | `audit --keep` 应拦截；停，不要执行 |
-| 状态显示旧批次 | 版本 ≥1.0 按批次名排序；重启/重新生成报告 |
-| 报告说「有 N 个目录没读进去」 | 无权限 / 被占用 / 路径太长。总数是下限；关掉占用程序或管理员重跑，别把这些目录当成 0 |
-| 跑过体检却说「还没体检过」 | 它会列出找过的目录；确认 `--outdir` 是不是 `%USERPROFILE%\AgentSpaceClean\out`，或直接带 `--scan <scan.json>` |
-| 提示「找不到计划文件 / 回收区清单 / 体检数据」 | 路径写错、文件被挪走或手改坏了。命令已写出下一步：按提示重跑 `plan` / `all`，不要手改 JSON |
-| 提示「不是有效 JSON」 | 文件被手改或只写了一半。重新生成；记事本存的带 BOM 也能读，别用别的编码另存 |
-| 命令退出码 2 | 参数或文件不对，**没有动任何文件**。按提示改好再跑 |
-| 命令退出码 1 | 有项移动/还原/清空失败，看它列的原因；失败项原件不动 |
+| `WinError 17` across volumes | The source is a junction pointing at another volume; the script already uses realpath — confirm version ≥ 1.0 |
+| Move failed but the source is still there | This is the intended protection: same volume is rename-only, and a failed move does not copy. Retry later or close the program. |
+| Residue after purge | Long paths; clear the quarantine directory with `\\?\` or `rd /s /q` |
+| The current file appears in a plan | `audit --keep` should have blocked it. Stop; do not execute. |
+| Status shows an old batch | Version ≥ 1.0 sorts by batch name; restart or regenerate the report |
+| Report says "N directories could not be read" | No permission / locked / path too long. The total is a lower bound; close the locking program or rerun as administrator — never treat those directories as zero. |
+| Ran an audit but it says "no audit yet" | It will list the directories it searched. Check whether `--outdir` is `%USERPROFILE%\AgentSpaceClean\out`, or pass `--scan <scan.json>`. |
+| "Plan file / quarantine list / scan data not found" | Wrong path, file moved, or hand-edited. The command prints the next step: rerun `plan` / `all` as instructed — do not hand-edit the JSON. |
+| "Not valid JSON" | The file was hand-edited or only half-written. Regenerate it; BOM from Notepad is accepted, but do not save it in another encoding. |
+| Exit code 2 | Bad argument or bad file; **no file was touched**. Fix per the message and rerun. |
+| Exit code 1 | At least one move / restore / purge failed. Read the listed reason; the originals of failed items are untouched. |
 
-## 九、安全边界
+## 9. Safety boundaries
 
-- 不删：资产、记忆、技能、插件、登录态、系统目录、当前工作目录。
-- 不默认永久删除；`purge` 必须用户明确确认。
-- 不上传、不联网；报告是本地单文件 HTML。
-- 不确定就跳过，并在报告里写“跳过原因”。
+- Never deletes: assets, memory, skills, plugins, login state, system directories, the current working directory.
+- No permanent deletion by default; `purge` requires explicit user confirmation.
+- No upload, no network; the report is a local single-file HTML.
+- When unsure, skip — and write the skip reason into the report.
 
-## 参考
+## Reference
 
-- `references/reliability.md`：B01–B14 事故与硬约束。
-- `MARKETING.md`：市场上架文案与边界。
+- `references/reliability.md`: incidents B01–B14 and the hard constraints they produced.
+- `MARKETING.md`: marketplace listing copy and boundaries. (Not part of the open-source repository.)

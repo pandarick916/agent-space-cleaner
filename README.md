@@ -138,7 +138,7 @@ Fourteen real incidents and the hard constraints they produced are documented in
 
 **Every safety rule in this repo was paid for by an incident, not invented up front.**
 
-*(This document is in Chinese — it is the operating manual, not a tutorial.)*
+Each entry records the symptom, the root cause, the fix and the regression test that now guards it. If you are changing the move, keep-list or purge logic, read it first.
 
 ---
 
