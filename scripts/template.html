@@ -963,7 +963,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
     }
   }
   if(D.pending_plans && D.pending_plans.length){
-    const p=D.pending_plans.map(x=>`<div>${x.label} <b>${x.count} 项 / ${fmt(x.bytes)}</b></div>`).join('');
+    const p=D.pending_plans.map(x=>`<div>${x.label} <b>${x.count} 项 · 可腾出 ${fmt(x.bytes)}</b></div>`).join('');
     $('#pendingPlans').style.display='flex';
     $('#pendingPlans').innerHTML=`<div style="background:transparent;border:0;padding:0;margin-right:4px">待执行：</div>`+p+`<div style="background:transparent;border:0;padding:0">双击 <b>规整测试.cmd</b></div>`;
   }

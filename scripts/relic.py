@@ -9,6 +9,7 @@ Agent空间清理 v0.1 —— Agent 工作遗迹只读体检
 只读：不删、不改、不上传。所有数字来自 os.scandir + stat。
 """
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -930,6 +931,90 @@ def _dir_has_assets(path, cap=5000):
     return False
 
 
+_GCFS = None
+
+
+def _alloc_size(path, logical):
+    """On-disk allocation of one file: what purging really frees on NTFS.
+    Sparse/compressed files are smaller than st_size, a plain file is rounded up
+    to a cluster. Falls back to st_size wherever the API is unavailable."""
+    global _GCFS
+    if os.name != "nt":
+        return logical
+    if _GCFS is None:
+        try:
+            fn = ctypes.windll.kernel32.GetCompressedFileSizeW
+            fn.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_ulong)]
+            fn.restype = ctypes.c_ulong
+            _GCFS = fn
+        except Exception:
+            _GCFS = False
+    if not _GCFS:
+        return logical
+    try:
+        high = ctypes.c_ulong(0)
+        low = _GCFS(str(long_path(path)), ctypes.byref(high))
+        if low == 0xFFFFFFFF:
+            return logical
+        return (high.value << 32) | low
+    except Exception:
+        return logical
+
+
+_MEASURE_CACHE = {}
+
+
+def measure_tree(path, cap=20000):
+    """nominal (st_size) / reclaim (allocated) / files / drives for one plan item.
+    A hardlink is credited once: a second name for the same (volume, file id)
+    would double-count bytes the disk only holds once."""
+    key = (os.path.normcase(os.path.abspath(path)), cap)
+    hit = _MEASURE_CACHE.get(key)
+    if hit is not None:
+        return hit
+    res = {"nominal": 0, "reclaim": 0, "files": 0, "estimated": False, "drives": {}}
+    seen = set()
+
+    def add(p, st):
+        k = (st.st_dev, st.st_ino)
+        if k in seen:
+            return
+        seen.add(k)
+        a = _alloc_size(p, st.st_size)
+        d = _drive(os.path.realpath(p))
+        slot = res["drives"].setdefault(d, {"nominal": 0, "reclaim": 0, "files": 0})
+        res["nominal"] += st.st_size
+        res["reclaim"] += a
+        res["files"] += 1
+        slot["nominal"] += st.st_size
+        slot["reclaim"] += a
+        slot["files"] += 1
+
+    try:
+        if os.path.isfile(path):
+            add(path, os.stat(path, follow_symlinks=False))
+        else:
+            for dirpath, _dirs, files in os.walk(long_path(path)):
+                for name in files:
+                    p = os.path.join(dirpath, name)
+                    if p.startswith("\\\\?\\"):
+                        p = p[4:]
+                    try:
+                        st = os.stat(p, follow_symlinks=False)
+                    except OSError:
+                        continue
+                    add(p, st)
+                    if res["files"] >= cap:
+                        res["estimated"] = True
+                        break
+                if res["estimated"]:
+                    break
+    except OSError:
+        res["estimated"] = True
+    _MEASURE_CACHE[key] = res
+    return res
+
+
 def build_plan(scan, select="safe"):
     items = []
     held = []
@@ -1058,19 +1143,44 @@ def build_plan(scan, select="safe"):
     if sels & {"project", "backups", "dups", "versions"}:
         keep = project_keep_paths(scan)
         items = [i for i in items if not (i["kind"] in {"version", "backup", "dup"} and _norm(i["src"]) in keep)]
-    items.sort(key=lambda x: -x["bytes"])
+    roots = {
+        "workspace": wroot,
+        "homes": [h.get("path") for h in scan.get("homes", [])],
+        "caches": [c.get("path") for c in scan.get("caches", [])],
+        "litter": [l.get("path") for l in scan.get("litter", [])],
+    }
+    probe = {"roots": roots}
+    movable, blocked = [], []
+    drives = {}
+    for it in items:
+        m = measure_tree(it["src"])
+        it["nominal"] = m["nominal"]
+        it["reclaim"] = m["reclaim"]
+        it["measured"] = not m["estimated"]
+        ok, why = validate_item(it, probe, fresh_guard=False)
+        if not ok:
+            blocked.append({"src": it["src"], "reason": why,
+                            "nominal": m["nominal"], "reclaim": m["reclaim"]})
+            continue
+        movable.append(it)
+        for d, v in m["drives"].items():
+            slot = drives.setdefault(d, {"nominal": 0, "reclaim": 0, "files": 0})
+            for f in ("nominal", "reclaim", "files"):
+                slot[f] += v[f]
+    items = movable
+    items.sort(key=lambda x: -x.get("reclaim", x["bytes"]))
     return {
         "schema": 1, "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "select": select, "roots": {
-            "workspace": wroot,
-            "homes": [h.get("path") for h in scan.get("homes", [])],
-            "caches": [c.get("path") for c in scan.get("caches", [])],
-            "litter": [l.get("path") for l in scan.get("litter", [])],
-        },
+        "select": select, "roots": roots,
         "items": items,
         "held_back": held,
-        "total_bytes": sum(i["bytes"] for i in items),
+        "blocked": blocked[:20],
+        "blocked_count": len(blocked),
+        "blocked_bytes": sum(b["reclaim"] for b in blocked),
+        "nominal_bytes": sum(i.get("nominal", i["bytes"]) for i in items),
+        "total_bytes": sum(i.get("reclaim", i["bytes"]) for i in items),
         "total_files": sum(i["files"] for i in items),
+        "drives": drives,
     }
 
 
@@ -1155,7 +1265,7 @@ def _allowed_src(src, roots):
     return False
 
 
-def validate_item(it, plan):
+def validate_item(it, plan, fresh_guard=True):
     """INVARIANT: existence, reparse, system-dir and cwd checks run on realpath."""
     src = os.path.realpath(it.get("src", ""))
     roots = plan.get("roots", {})
@@ -1168,7 +1278,7 @@ def validate_item(it, plan):
         return False, "系统目录"
     if _within(os.getcwd(), src):
         return False, "包含当前工作目录"
-    if os.path.isfile(src) and time.time() - os.path.getmtime(src) < 300:
+    if fresh_guard and os.path.isfile(src) and time.time() - os.path.getmtime(src) < 300:
         return False, "5 分钟内被改过"
     allowed = _allowed_src(src, roots)
     if not allowed:
@@ -1333,7 +1443,7 @@ def status_command(base, scan_path=""):
             if d_why or not isinstance(d, dict):
                 print(f"  {key:9s} 读不了，已跳过：{d_why or p}")
                 continue
-            print(f"  {key:9s} {len(d.get('items', [])):4d} 项 / {human(d.get('total_bytes', 0)):>10s}  {name}")
+            print(f"  {key:9s} {len(d.get('items', [])):4d} 项 · 可腾出 {human(d.get('total_bytes', 0)):>10s}  {name}")
     print("\n菜单：python relic.py menu   还原：python relic.py restore --latest   清空：python relic.py purge --all --interactive")
     return 0
 
@@ -1979,7 +2089,15 @@ def main():
             plan = build_plan(scan, args.select)
             os.makedirs(os.path.dirname(outp), exist_ok=True)
             _write_json(outp, plan)
-            print(f"[plan] {len(plan['items'])} 项 / {human(plan['total_bytes'])} -> {outp}")
+            print(f"[plan] {len(plan['items'])} 项 · 名义 {human(plan.get('nominal_bytes', 0))}"
+                  f" · 真能腾出 {human(plan['total_bytes'])} -> {outp}")
+            if plan.get("drives"):
+                parts = [f"{d} {human(v['reclaim'])}" for d, v in sorted(plan["drives"].items())]
+                print(f"[plan] 按盘可腾出：{' ｜ '.join(parts)}")
+            if plan.get("blocked_count"):
+                print(f"[plan] 另有 {plan['blocked_count']} 项现在动不了（程序在跑 / 刚改过 / 路径不符）："
+                      f"{human(plan.get('blocked_bytes', 0))}")
+            print("[plan] 注意：隔离到同一块盘不会立刻释放；“真能腾出”是清空回收区之后的数。")
             hb = plan.get("held_back") or []
             if hb:
                 print(f"[plan] 保护 {len(hb)} 项：里面有源文件/模型/文档，不整目录搬")
