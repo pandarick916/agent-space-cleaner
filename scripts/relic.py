@@ -248,7 +248,8 @@ MODEL_EXT = {".safetensors", ".ckpt", ".pth", ".pt", ".onnx", ".gguf", ".sft"}
 DATA_EXT = {".bin", ".npy", ".npz", ".pkl", ".h5", ".hdf5", ".db", ".sqlite", ".zip", ".7z", ".rar", ".tar", ".gz"}
 BACKUP_EXT = {".skb", ".bak", ".autosave"}
 DOC_EXT = {".pdf", ".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt", ".key"}
-BUILD_NAMES = {"node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".next", ".nuxt", ".turbo", ".cache", "target", ".pytest_cache", ".mypy_cache"}
+BUILD_NAMES = {"node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".next", ".nuxt", ".turbo", ".cache", "target", ".pytest_cache", ".mypy_cache",
+               "site-packages", "dist-packages", ".git"}
 
 RE_STAGE = re.compile(r"^_(stages?\d*|work|tmp|probe|check|ref)\d*$", re.I)
 RE_VERSION = re.compile(r"(_?v\d+|final\d*|重做|修改|副本|copy|backup|_old|旧版|终版)", re.I)
@@ -391,14 +392,14 @@ def scan_workspace(root, hash_limit=12, exclude=(), skip=None):
         data["age"][bucket][0] += size
         data["age"][bucket][1] += 1
         # detectors
-        if RE_VERSION.search(name):
+        if RE_VERSION.search(name) and not in_build:
             data["_vers"].append({"path": rel, "name": name, "bytes": size, "files": 1, "mtime": mtime})
         if size >= MB:
             if not data["max_file"] or size > data["max_file"]["bytes"]:
                 data["max_file"] = {"path": rel, "name": name, "bytes": size}
             if not data["oldest"] or mtime < data["oldest"]["mtime"]:
                 data["oldest"] = {"path": rel, "name": name, "mtime": mtime, "bytes": size}
-        if ext in (".skb", ".bak", ".autosave"):
+        if ext in (".skb", ".bak", ".autosave") and not in_build:
             add_item("app_backup", {"path": rel, "name": name, "bytes": size, "files": 1, "mtime": mtime}, limit=5000)
         if size >= MB:
             key = (name.lower(), size)
@@ -1152,12 +1153,15 @@ def build_plan(scan, select="safe"):
     probe = {"roots": roots}
     movable, blocked = [], []
     drives = {}
+    running = _running_agents()
     for it in items:
         m = measure_tree(it["src"])
         it["nominal"] = m["nominal"]
         it["reclaim"] = m["reclaim"]
         it["measured"] = not m["estimated"]
         ok, why = validate_item(it, probe, fresh_guard=False)
+        if ok and it.get("owner") in running:
+            ok, why = False, f"{it.get('owner')} 正在运行，退出后再清"
         if not ok:
             blocked.append({"src": it["src"], "reason": why,
                             "nominal": m["nominal"], "reclaim": m["reclaim"]})
@@ -1169,6 +1173,9 @@ def build_plan(scan, select="safe"):
                 slot[f] += v[f]
     items = movable
     items.sort(key=lambda x: -x.get("reclaim", x["bytes"]))
+    blocked_reasons = {}
+    for b in blocked:
+        blocked_reasons[b["reason"]] = blocked_reasons.get(b["reason"], 0) + 1
     return {
         "schema": 1, "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "select": select, "roots": roots,
@@ -1177,6 +1184,7 @@ def build_plan(scan, select="safe"):
         "blocked": blocked[:20],
         "blocked_count": len(blocked),
         "blocked_bytes": sum(b["reclaim"] for b in blocked),
+        "blocked_reasons": blocked_reasons,
         "nominal_bytes": sum(i.get("nominal", i["bytes"]) for i in items),
         "total_bytes": sum(i.get("reclaim", i["bytes"]) for i in items),
         "total_files": sum(i["files"] for i in items),
@@ -2095,8 +2103,9 @@ def main():
                 parts = [f"{d} {human(v['reclaim'])}" for d, v in sorted(plan["drives"].items())]
                 print(f"[plan] 按盘可腾出：{' ｜ '.join(parts)}")
             if plan.get("blocked_count"):
-                print(f"[plan] 另有 {plan['blocked_count']} 项现在动不了（程序在跑 / 刚改过 / 路径不符）："
-                      f"{human(plan.get('blocked_bytes', 0))}")
+                rs = plan.get("blocked_reasons") or {}
+                detail = " ｜ ".join(f"{k} ×{v}" for k, v in sorted(rs.items(), key=lambda kv: -kv[1])[:3])
+                print(f"[plan] 另有 {plan['blocked_count']} 项现在动不了：{detail}（不算进“真能腾出”）")
             print("[plan] 注意：隔离到同一块盘不会立刻释放；“真能腾出”是清空回收区之后的数。")
             hb = plan.get("held_back") or []
             if hb:
