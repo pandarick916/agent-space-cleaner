@@ -90,8 +90,25 @@ def walk(path, on_file=None, on_dir=None, on_dir_exit=None, _rel="", errors=None
     return total_b, total_f
 
 
-def walk_grouped(path, errors=None):
-    """One pass: total bytes/files plus per first-level child breakdown."""
+def _history_base(root, max_depth=3):
+    """Descend through pass-through containers. `.workbuddy/workspace` holds only
+    `sessions/`, so grouping by first child reported all 68 sessions as one row
+    called "sessions" — the user could not see which session was big."""
+    base = root
+    for _ in range(max_depth):
+        try:
+            entries = [e for e in os.scandir(long_path(base)) if not _is_reparse_path(e.path)]
+        except OSError:
+            break
+        if len(entries) != 1 or not entries[0].is_dir(follow_symlinks=False):
+            break
+        base = entries[0].path
+    return base
+
+
+def walk_grouped(path, errors=None, pass_through=False):
+    """One pass: total bytes/files plus per first-level child breakdown.
+    pass_through: skip single-child container dirs (history roots)."""
     try:
         st = os.stat(path)
     except OSError:
@@ -101,6 +118,7 @@ def walk_grouped(path, errors=None):
     if os.path.isfile(path) or os.path.islink(path):
         return st.st_size, 1, [{"name": os.path.basename(path), "path": path,
                                 "bytes": st.st_size, "files": 1, "newest": st.st_mtime}]
+    root = _history_base(path) if pass_through else path
     groups = {}
 
     def on_file(p, name, rel, size, mtime):
@@ -108,13 +126,13 @@ def walk_grouped(path, errors=None):
         key = top or name
         g = groups.get(key)
         if g is None:
-            g = groups[key] = [0, 0, 0.0, os.path.join(path, top) if top else p]
+            g = groups[key] = [0, 0, 0.0, os.path.join(root, top) if top else p]
         g[0] += size
         g[1] += 1
         if mtime > g[2]:
             g[2] = mtime
 
-    b, f = walk(path, on_file=on_file, errors=errors)
+    b, f = walk(root, on_file=on_file, errors=errors)
     return b, f, [{"name": k, "path": v[3], "bytes": v[0], "files": v[1], "newest": v[2]}
                   for k, v in groups.items()]
 
@@ -571,7 +589,7 @@ def scan_homes(errors=None):
                 b, f = os.path.getsize(p), 1
                 groups = None
             elif name in HISTORY_SPECS:
-                b, f, groups = walk_grouped(p, errors=errors)
+                b, f, groups = walk_grouped(p, errors=errors, pass_through=True)
             else:
                 b, f = walk(p, errors=errors)
                 groups = None

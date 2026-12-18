@@ -2,6 +2,7 @@
 
 | Date | Version | What changed | Evidence |
 |---|---|---|---|
+| 2026-12-18 | 1.0.8 | 深度：会话工作区按会话展开（workspace/sessions 不再塌成一行 sessions）；体验：会话行显示「会话 前8位」+ 文件数 | test_exec FAILURES 0（105 项）；verify 0；validate_market PASS；PII 0 |
 | 2026-12-16 | 1.0.7 | 深度：三条排除——依赖包目录不再算旧版本、运行中的 Agent 相关项进 blocked、链接不计数；体验：plan 把动不了的原因按条列出（不算进真能腾出） | test_exec FAILURES 0（103 项）；verify 0；validate_market PASS；PII 0 |
 | 2026-12-14 | 1.0.6 | 深度：计划合计改成「真能腾出」（按分配大小+硬链接去重+按盘），动不了的项单列不计入；体验：plan 直接印出 名义/真能腾出/按盘，状态里也标「可腾出」 | test_exec FAILURES 0（98 项）；verify 0；validate_market PASS；PII 0 |
 | 2026-12-11 | 1.0.5 | Two quarantines within the same second no longer overwrite the previous manifest; `purge --all` lists and clears old batches that have no manifest (no residue left behind) | `test_exec` FAILURES 0 (90 items); `verify` 0; `validate_market` PASS |
