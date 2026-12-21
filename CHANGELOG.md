@@ -2,6 +2,7 @@
 
 | Date | Version | What changed | Evidence |
 |---|---|---|---|
+| 2026-12-21 | 1.0.11 | 深度：无产品逻辑改动；体验/SEO：补官方 keywords 搜索标签 25 条（C盘满了怎么办/C盘清理/磁盘清理/旧版本/重复文件/旧会话...中英）+ WORKBUDDY-SEO.md 机制调研 | test_exec FAILURES 0（110 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-21 | 1.0.10 | 深度：无（本轮只做 SEO）；体验：市场文案改成用户会搜的词——C盘满了/清缓存/旧版本/可还原，标签改「磁盘清理」，并加 SEO 守卫防跑丢 | test_exec FAILURES 0（110 项）；verify 0；validate_market PASS（含 SEO 守卫）；PII 0 |
 | 2026-12-21 | 1.0.9 | 深度：报告首屏加三数字——总足迹之外给出「真正能腾出」（safe 计划 reclaim 口径）和「资产不动」；体验：首屏一行说清能腾出多少、多少项现在动不了 | test_exec FAILURES 0（110 项）；verify 0；validate_market PASS；PII 0 |
 | 2026-12-18 | 1.0.8 | 深度：会话工作区按会话展开（workspace/sessions 不再塌成一行 sessions）；体验：会话行显示「会话 前8位」+ 文件数 | test_exec FAILURES 0（105 项）；verify 0；validate_market PASS；PII 0 |
