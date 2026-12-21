@@ -60,6 +60,10 @@ h1{font-size:22px;font-weight:500;color:var(--ink2);margin:22px 0 0;letter-spaci
 .bignum .unit{font-size:30px;font-weight:600;letter-spacing:0;color:var(--muted)}
 .hero-sub{max-width:660px;font-size:19px;line-height:1.62;color:var(--ink2);margin:22px 0 0}
 .hero-sub b{font-weight:700}
+.hero-three{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0 0}
+.hero-three .ht{font-size:14.5px;color:var(--ink2)}
+.hero-three .ht b{font-family:var(--mono);font-weight:700;color:var(--ink)}
+.hero-three .ht-b{font-size:13px;color:#B36B00}
 .hero-grid{display:grid;grid-template-columns:1.55fr .9fr;gap:56px;align-items:end}
 .factcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .factcard .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:13.5px}
@@ -455,6 +459,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
       <div>
         <h1>你的 AI 一共占了</h1>
         <div class="bignum"><span class="num" id="totalGb">83.5</span><span class="unit">GB</span></div>
+        <div id="heroThree" class="hero-three"></div>
         <p class="hero-sub" id="heroSub">正在读取扫描结果…</p>
       </div>
       <div class="factcard">
@@ -726,6 +731,17 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
   $('#fTime').textContent = (D.scan_seconds||ws.scan_seconds||0) + ' 秒';
   $('#scope').textContent = (ws.root||'') + ' + ' + homes.map(h=>h.name).join(' / ');
   $('#heroSub').innerHTML = `其中 <b>${gb(T.workspace||0)} GB</b> 在你的项目里——<b>${gb(roles.asset||0)} GB 是你的资产，我不会动</b>；真正值得收拾的，是 <b>${gb(roles.intermediate||0)} GB 过程副本</b>、<b>${gb(roles.build||0)} GB 可重建文件</b>，外加 <b>${gb(T.caches||0)} GB 工具缓存</b>。`;
+
+  // ---------- hero three numbers: total / really freeable / blocked
+  const H = D.hero || null;
+  if (H) {
+    const hb = document.getElementById('heroThree');
+    if (hb) {
+      const blocked = H.blocked ? `<span class="ht-b">另有 ${int(H.blocked)} 项现在动不了（程序在跑 / 刚改过），不算进去</span>` : '';
+      hb.innerHTML = `<span class="ht">真正能腾出 <b>${fmt(H.reclaim)}</b></span>` +
+        `<span class="ht">你的资产不动 <b>${fmt(roles.asset||0)}</b></span>` + blocked;
+    }
+  }
 
   // ---------- unreadable dirs: the total is a lower bound, say so
   const skipped = D.skipped || {count:0, items:[]};

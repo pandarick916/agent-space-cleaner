@@ -1210,6 +1210,21 @@ def build_plan(scan, select="safe"):
     }
 
 
+def summarize(plan):
+    """Hero summary for the report: three numbers the user reads first.
+    reclaim = what purging the plan would really free; nominal = logical size;
+    blocked = items the plan refused right now (running agent / locked / fresh)."""
+    return {
+        "version": 1,
+        "reclaim": sum(i.get("reclaim", i.get("bytes", 0)) for i in plan.get("items", [])),
+        "nominal": sum(i.get("nominal", i.get("bytes", 0)) for i in plan.get("items", [])),
+        "blocked": plan.get("blocked_count", 0),
+        "blocked_bytes": plan.get("blocked_bytes", 0),
+        "items": len(plan.get("items", [])),
+        "drives": plan.get("drives", {}),
+    }
+
+
 def _trash_roots():
     roots = [os.path.join(os.path.expanduser("~"), TRASH_NAME)]
     env = os.environ.get("RELIC_TRASH_ROOT")
@@ -2189,6 +2204,13 @@ def main():
                         "items": [f"{w} · {p}（{r}）" for w, p, r in skipped[:12]]},
             "scan_seconds": round(time.time() - t0, 1),
         }
+        # 首屏三数字：总足迹之外，告诉用户“真能腾出多少、为什么动不了”。
+        # 只做轻量汇总（safe 计划的 reclaim 口径 + 运行态），不在这里重跑完整计划。
+        try:
+            safe_plan = build_plan(scan, "safe")
+            scan["hero"] = summarize(safe_plan)
+        except Exception:
+            pass
         if skipped:
             print(f"[scan] 注意：{len(skipped)} 个目录没读进去（无权限/被占用/路径过长），它们的体积没算进总数。")
             for w, p, r in skipped[:3]:
