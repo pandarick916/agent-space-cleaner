@@ -521,14 +521,17 @@ def scan_workspace(root, hash_limit=12, exclude=(), skip=None):
     fam = defaultdict(list)
     for g in vers:
         stem = RE_VERSION.sub("", os.path.splitext(g["name"])[0]).strip(" _-()")
+        # 同目录才算同一族：两个项目里各有 final.png，互不相干；跨目录同名
+        # 会把 A 项目的旧版当成 B 项目的旧版来删（PLAN-1.1 教训 #3）。
+        d = os.path.dirname(g["path"])
         if stem:
-            fam[stem].append(g)
+            fam[(d, stem)].append(g)
     families = []
-    for stem, items in fam.items():
+    for (d, stem), items in fam.items():
         if len(items) > 1:
             items.sort(key=lambda x: x["path"])
-            families.append({"stem": stem, "count": len(items), "bytes": sum(i["bytes"] for i in items),
-                             "items": items[:12]})
+            families.append({"stem": stem, "dir": d, "count": len(items),
+                             "bytes": sum(i["bytes"] for i in items), "items": items[:12]})
     families.sort(key=lambda x: -x["bytes"])
     data["versions"] = families[:40]
 

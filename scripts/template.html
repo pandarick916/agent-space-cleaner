@@ -64,6 +64,7 @@ h1{font-size:22px;font-weight:500;color:var(--ink2);margin:22px 0 0;letter-spaci
 .hero-three .ht{font-size:14.5px;color:var(--ink2)}
 .hero-three .ht b{font-family:var(--mono);font-weight:700;color:var(--ink)}
 .hero-three .ht-b{font-size:13px;color:#B36B00}
+.hero-three .ht-note{flex-basis:100%;font-size:13px;color:var(--muted);margin-top:2px}
 .hero-grid{display:grid;grid-template-columns:1.55fr .9fr;gap:56px;align-items:end}
 .factcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;box-shadow:0 1px 0 rgba(0,0,0,.25)}
 .factcard .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:13.5px}
@@ -739,7 +740,8 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
     if (hb) {
       const blocked = H.blocked ? `<span class="ht-b">另有 ${int(H.blocked)} 项现在动不了（程序在跑 / 刚改过），不算进去</span>` : '';
       hb.innerHTML = `<span class="ht">真正能腾出 <b>${fmt(H.reclaim)}</b></span>` +
-        `<span class="ht">你的资产不动 <b>${fmt(roles.asset||0)}</b></span>` + blocked;
+        `<span class="ht">你的资产不动 <b>${fmt(roles.asset||0)}</b></span>` + blocked +
+        `<span class="ht-note">只算一键安全清理项（缓存 / 日志 / 空目录 / 字节码）；项目里的旧版本、重复文件、阶段目录要你自己勾了才算</span>`;
     }
   }
 
