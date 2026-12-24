@@ -877,6 +877,14 @@ def scan_history(homes):
                 if b <= 0 and f <= 0:
                     continue
                 age = max(0, int((now - newest) / 86400))
+                month = ""
+                if kind == "attachment":
+                    # 附件库按文件其实按哈希分桶（256 个桶看不清是啥），
+                    # 用最后活动月份归组：一眼看到「哪个月的附件最占地方」。
+                    try:
+                        month = datetime.fromtimestamp(newest).strftime("%Y-%m")
+                    except (OSError, OverflowError, ValueError):
+                        month = ""
                 items.append({
                     "path": g["path"], "name": g.get("name") or os.path.basename(g["path"]),
                     "owner": owner, "owner_name": h.get("name"), "root": root,
@@ -884,6 +892,8 @@ def scan_history(homes):
                     "newest": datetime.fromtimestamp(newest).date().isoformat(),
                     "age_days": age,
                 })
+                if month:
+                    items[-1]["month"] = month
     buckets = {}
     for it in items:
         buckets.setdefault(it["scope"], []).append(it)
@@ -892,6 +902,29 @@ def scan_history(homes):
         arr = buckets.get(scope, [])
         arr.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
         kept += arr[:250]
+    # 附件按月汇总：只保留每个月一行（文件名清楚、字节是整月合计），
+    # 原哈希桶明细仍在 scan 的根/组里，这里不丢原始条目。
+    attach = buckets.get("附件", [])
+    if attach:
+        by_month = {}
+        for it in attach:
+            m = it.get("month") or ""
+            if not m:
+                continue
+            slot = by_month.setdefault(m, {"path": it["path"].rsplit(os.sep, 2)[0],
+                                            "name": m + " 图片附件", "owner": it["owner"],
+                                            "owner_name": it["owner_name"], "root": it["root"],
+                                            "kind": it["kind"], "scope": "附件", "bytes": 0, "files": 0,
+                                            "newest": "", "age_days": 0, "month": m})
+            slot["bytes"] += it["bytes"]
+            slot["files"] += it["files"]
+            if it["newest"] > slot["newest"]:
+                slot["newest"] = it["newest"]
+            slot["age_days"] = max(slot["age_days"], it["age_days"])
+        if by_month:
+            kept = [x for x in kept if x["scope"] != "附件"] + sorted(
+                by_month.values(), key=lambda x: (-x["age_days"], -x["bytes"]))
+            kept.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
     kept.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
     return {"roots": roots, "items": kept, "total": len(items), "partial": False}
 

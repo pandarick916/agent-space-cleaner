@@ -1113,6 +1113,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
   const histItems = (HIST.items||[]).filter(i=>i.bytes>0 || i.files>0);
   const histName = n => /^[0-9a-f]{8}-[0-9a-f]{4}/i.test(n) ? '会话 ' + n.slice(0, 8)
     : /^editor-sdk-/i.test(n) ? '编辑器会话 ' + n.slice(11, 19) : n;
+  const histMonth = i => i.month || (String(i.newest||'').match(/^(\d{4}-\d{2})/)||[])[1] || '';
   let histAge = 90, histScope = 'all', histQuery = '';
   const histSel = new Set();
   const HIST_COST = {对话:'删了不能 resume，也不能再问上次',项目:'项目工作区删了要重做；成品不在里面',附件:'对话里引用的图片/文件会打不开',轨迹:'查不到当时为什么这么干',日志:'少一段排障记录'};
@@ -1148,7 +1149,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
       const old = i.age_days >= histAge;
       return `<label class="hist-item ${old?'old':'newer'}" data-path="${esc(i.path)}">
         <input type="checkbox" data-path="${esc(i.path)}" ${histSel.has(i.path)?'checked':''}>
-        <div><div class="hname">${esc(histName(i.name))}</div><div class="hmeta">${esc(i.owner_name||i.owner)} · ${esc(i.scope)} · ${int(i.files||0)} 个文件 · 最后活动 ${i.newest}</div></div>
+        <div><div class="hname">${esc(i.scope==='附件' ? histMonth(i)+' 图片附件' : histName(i.name))}</div><div class="hmeta">${esc(i.owner_name||i.owner)} · ${esc(i.scope)} · ${int(i.files||0)} 个文件 · 最后活动 ${i.newest}</div></div>
         <div class="hage">${i.age_days} 天前</div>
         <div class="hsize">${fmt(i.bytes)}</div>
         <div class="hcost">代价：${HIST_COST[i.scope]||'删了不能恢复'}</div>
