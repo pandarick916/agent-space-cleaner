@@ -2,6 +2,7 @@
 
 | Date | Version | What changed | Evidence |
 |---|---|---|---|
+| 2026-12-25 | 1.0.14 | 深度：文件树快照（file-tree-manifests）按最后活动月份归组——每个月一行、字节数为该月合计（原条目明细仍在 scan 里）；体验：报告「时间清理」里快照显示成「2026-06 文件树快照」月份行，和图片附件一个样子 | test_exec FAILURES 0（120 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-24 | 1.0.13 | 深度：图片附件（blobs）按最后活动月份归组——每个月一行、字节数为该月合计（原哈希桶明细仍在 scan 里）；体验：报告「时间清理」里附件显示成「2026-06 图片附件」这样的月份行，一眼看出哪个月的附件最占地方 | test_exec FAILURES 0（117 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-23 | 1.0.12 | 深度：旧版本族改成按「同目录+同名」分组——a\final_v1 与 b\final_v1 不再互相当旧版本清；体验：首屏三数字下面补一句范围说明：只算一键安全清理项，项目旧版本/重复/阶段目录要自己勾了才算 | test_exec FAILURES 0（115 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-21 | 1.0.11 | 深度：无产品逻辑改动；体验/SEO：补官方 keywords 搜索标签 25 条（C盘满了怎么办/C盘清理/磁盘清理/旧版本/重复文件/旧会话...中英）+ WORKBUDDY-SEO.md 机制调研 | test_exec FAILURES 0（110 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |

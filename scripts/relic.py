@@ -878,7 +878,7 @@ def scan_history(homes):
                     continue
                 age = max(0, int((now - newest) / 86400))
                 month = ""
-                if kind == "attachment":
+                if kind == "attachment" or group == "快照":
                     # 附件库按文件其实按哈希分桶（256 个桶看不清是啥），
                     # 用最后活动月份归组：一眼看到「哪个月的附件最占地方」。
                     try:
@@ -902,19 +902,22 @@ def scan_history(homes):
         arr = buckets.get(scope, [])
         arr.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
         kept += arr[:250]
-    # 附件按月汇总：只保留每个月一行（文件名清楚、字节是整月合计），
-    # 原哈希桶明细仍在 scan 的根/组里，这里不丢原始条目。
-    attach = buckets.get("附件", [])
-    if attach:
+    # 附件/快照按月汇总：只保留每个月一行（文件名清楚、字节是整月合计），
+    # 原哈希桶/文件名明细仍在 scan 的根/组里，这里不丢原始条目。
+    for group in ("附件", "快照"):
+        rows = buckets.get(group, [])
+        if not rows:
+            continue
         by_month = {}
-        for it in attach:
+        for it in rows:
             m = it.get("month") or ""
             if not m:
                 continue
+            label = "图片附件" if group == "附件" else "文件树快照"
             slot = by_month.setdefault(m, {"path": it["path"].rsplit(os.sep, 2)[0],
-                                            "name": m + " 图片附件", "owner": it["owner"],
+                                            "name": m + " " + label, "owner": it["owner"],
                                             "owner_name": it["owner_name"], "root": it["root"],
-                                            "kind": it["kind"], "scope": "附件", "bytes": 0, "files": 0,
+                                            "kind": it["kind"], "scope": group, "bytes": 0, "files": 0,
                                             "newest": "", "age_days": 0, "month": m})
             slot["bytes"] += it["bytes"]
             slot["files"] += it["files"]
@@ -922,9 +925,8 @@ def scan_history(homes):
                 slot["newest"] = it["newest"]
             slot["age_days"] = max(slot["age_days"], it["age_days"])
         if by_month:
-            kept = [x for x in kept if x["scope"] != "附件"] + sorted(
+            kept = [x for x in kept if x["scope"] != group] + sorted(
                 by_month.values(), key=lambda x: (-x["age_days"], -x["bytes"]))
-            kept.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
     kept.sort(key=lambda x: (-x["age_days"], -x["bytes"]))
     return {"roots": roots, "items": kept, "total": len(items), "partial": False}
 

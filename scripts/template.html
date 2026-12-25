@@ -1149,7 +1149,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
       const old = i.age_days >= histAge;
       return `<label class="hist-item ${old?'old':'newer'}" data-path="${esc(i.path)}">
         <input type="checkbox" data-path="${esc(i.path)}" ${histSel.has(i.path)?'checked':''}>
-        <div><div class="hname">${esc(i.scope==='附件' ? histMonth(i)+' 图片附件' : histName(i.name))}</div><div class="hmeta">${esc(i.owner_name||i.owner)} · ${esc(i.scope)} · ${int(i.files||0)} 个文件 · 最后活动 ${i.newest}</div></div>
+        <div><div class="hname">${esc(i.scope==='附件' ? histMonth(i)+' 图片附件' : i.scope==='快照' ? histMonth(i)+' 文件树快照' : histName(i.name))}</div><div class="hmeta">${esc(i.owner_name||i.owner)} · ${esc(i.scope)} · ${int(i.files||0)} 个文件 · 最后活动 ${i.newest}</div></div>
         <div class="hage">${i.age_days} 天前</div>
         <div class="hsize">${fmt(i.bytes)}</div>
         <div class="hcost">代价：${HIST_COST[i.scope]||'删了不能恢复'}</div>
