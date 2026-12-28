@@ -1116,7 +1116,7 @@ section{padding:64px 0 8px;scroll-margin-top:80px}
   const histMonth = i => i.month || (String(i.newest||'').match(/^(\d{4}-\d{2})/)||[])[1] || '';
   let histAge = 90, histScope = 'all', histQuery = '';
   const histSel = new Set();
-  const HIST_COST = {对话:'删了不能 resume，也不能再问上次',项目:'项目工作区删了要重做；成品不在里面',附件:'对话里引用的图片/文件会打不开',轨迹:'查不到当时为什么这么干',日志:'少一段排障记录'};
+  const HIST_COST = {对话:'删了不能 resume，也不能再问上次',项目:'项目工作区删了要重做；成品不在里面',附件:'对话里引用的图片/文件会打不开',轨迹:'查不到当时为什么这么干',快照:'少一份历史“目录照片”，不影响项目文件',日志:'少一段排障记录'};
   if(!histItems.length){
     $('#histList').innerHTML = `<div class="hist-empty">这次扫描没有发现历史数据。先跑一次体检，或换一台有对话记录的机器。</div>`;
   }

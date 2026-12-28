@@ -1232,6 +1232,26 @@ def build_plan(scan, select="safe"):
     blocked_reasons = {}
     for b in blocked:
         blocked_reasons[b["reason"]] = blocked_reasons.get(b["reason"], 0) + 1
+    # 配对族保护：旧备份 .skb 的当前 .skp 已改过（大小不同 = 已不是同一份内容）
+    # 时，不能把 .skb 当旧版单独搬；大小相同视作同族，一起走/一起留。
+    drop = set()
+    hb_add = []
+    for i in items:
+        if i.get("kind") != "backup" or not i["src"].lower().endswith(".skb"):
+            continue
+        mate = i["src"][:-4] + ".skp"
+        if not os.path.exists(mate):
+            continue
+        try:
+            if os.path.getsize(i["src"]) != os.path.getsize(mate):
+                drop.add(i["id"])
+                hb_add.append({"src": i["src"], "reason": "配对族保护：当前 .skp 已更新、与旧 .skb 不再同内容，.skb 不单独搬"})
+        except OSError:
+            drop.add(i["id"])
+            hb_add.append({"src": i["src"], "reason": "配对族保护：读不到当前 .skp，.skb 不单独搬"})
+    if drop:
+        items = [i for i in items if i["id"] not in drop]
+        held = held + hb_add
     return {
         "schema": 1, "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "select": select, "roots": roots,
@@ -1735,6 +1755,7 @@ def apply_plan(plan_path, yes=False, interactive=False):
             pass
     moved = skipped = failed = 0
     moved_bytes = 0
+    moved_ids = set()
     running = _running_agents()
     if running:
         print(f"[apply] 检测到正在运行：{', '.join(sorted(running))}（它们的文件会跳过）")
@@ -1750,6 +1771,15 @@ def apply_plan(plan_path, yes=False, interactive=False):
             ok, why = False, "包含计划/清单输出目录，跳过（否则清单会跟着被搬走）"
         if ok and it.get("owner") in running:
             ok, why = False, f"{it.get('owner')} 正在运行，跳过它的文件"
+        # 成对族保护：SketchUp 的 .skp 与自动备份 .skb 必须一起动；
+        # 只搬了 .skb 会让当前模型失去自动备份（PLAN-1.1 教训 #5）。
+        if ok and it.get("kind") == "backup" and real_src.lower().endswith(".skb"):
+            partner = os.path.splitext(real_src)[0] + ".skp"
+            mate = next((x for x in items if _norm(x.get("src", "")) == _norm(partner)), None)
+            if mate is None:
+                ok, why = False, "配对族保护：当前 .skp 不在本次计划里，.skb 不单独搬"
+            elif mate.get("id") not in moved_ids:
+                ok, why = False, "配对族保护：当前 .skp 没搬成功，.skb 跟着留下"
         rec = dict(it)
         rec["src"] = real_src
         rec["checked_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -1764,6 +1794,7 @@ def apply_plan(plan_path, yes=False, interactive=False):
                 _move(real_src, dest)
                 rec.update({"status": "moved", "trash": dest, "moved_at": datetime.now().astimezone().isoformat(timespec="seconds")})
                 moved += 1
+                moved_ids.add(it.get("id"))
                 moved_bytes += it.get("bytes", 0)
             except OSError as e:
                 rec.update({"status": "failed", "error": f"{type(e).__name__}: {e}"})
