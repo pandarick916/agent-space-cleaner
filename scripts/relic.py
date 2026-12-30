@@ -1385,10 +1385,13 @@ def validate_item(it, plan, fresh_guard=True):
     return True, ""
 
 
-def _write_json(path, obj):
+def _write_json(path, obj, durable=False):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
+        if durable:
+            f.flush()
+            os.fsync(f.fileno())
     os.replace(tmp, path)
 
 
@@ -1747,6 +1750,12 @@ def apply_plan(plan_path, yes=False, interactive=False):
                 "plan": os.path.abspath(plan_path), "status": "moving",
                 "roots": plan.get("roots", {}),
                 "items": [], "space_before": {}, "space_after": {}}
+    # 写前日志：先落盘一份空清单，再动第一个文件；进程中途被杀也能捞出已搬项。
+    try:
+        _write_json(manifest_path, manifest, durable=True)
+    except OSError as e:
+        print(f"[apply] 写不了清单：{manifest_path}（{e.strerror or e}）")
+        return 2
     drives = sorted({_drive(i["src"]) for i in items if i.get("src")})
     for d in drives:
         try:
@@ -1800,8 +1809,12 @@ def apply_plan(plan_path, yes=False, interactive=False):
                 rec.update({"status": "failed", "error": f"{type(e).__name__}: {e}"})
                 failed += 1
         manifest["items"].append(rec)
+        try:
+            _write_json(manifest_path, manifest, durable=True)
+        except OSError as e:
+            print(f"[apply] 清单写不了（{e.strerror or e}）：{manifest_path}；先 recover 已搬项")
+            return 1
         if n % 25 == 0 or n == len(items):
-            _write_json(manifest_path, manifest)
             print(f"[apply] {n}/{len(items)} · 移动 {moved} · 跳过 {skipped} · 失败 {failed}")
     for d in drives:
         try:
@@ -1865,6 +1878,54 @@ def restore_manifest(manifest_path):
     m["restore"] = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "ok": ok, "failed": bad}
     _write_json(manifest_path, m)
     print(f"[restore] 还原 {ok} 项 / 失败 {bad} 项")
+    return 0 if bad == 0 else 1
+
+
+def recover_manifest(manifest_path):
+    """断点恢复：apply 中途被杀后，把清单里已经搬进隔离区的项按记录还原。"""
+    m, why = load_json_file(manifest_path, "回收区清单")
+    if why or not isinstance(m, dict):
+        print(f"[recover] {why or '回收区清单格式不对：' + manifest_path}")
+        print("[recover] 下一步：python relic.py recover --latest 从最近一批开始恢复。")
+        return 2
+    roots = m.get("roots") or {}
+    pending = [r for r in m.get("items", []) if r.get("status") == "moved"]
+    bad = 0
+    for rec in pending:
+        src, dest = rec.get("src"), rec.get("trash")
+        if not dest or not os.path.exists(dest):
+            rec["recover_error"] = "隔离文件不存在"
+            bad += 1
+            continue
+        if not _under_trash(dest):
+            rec["recover_error"] = "隔离路径不在回收区，拒绝还原"
+            bad += 1
+            continue
+        if roots and not _allowed_src(src, roots):
+            rec["recover_error"] = "原路径不在允许根目录内，拒绝还原"
+            bad += 1
+            continue
+        if os.path.exists(src):
+            rec["recover_error"] = "原位置已被占用"
+            bad += 1
+            continue
+        try:
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            _move(dest, src)
+            rec["status"] = "restored"
+            rec["restored_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        except OSError as e:
+            rec["recover_error"] = f"{type(e).__name__}: {e}"
+            bad += 1
+    ok = len(pending) - bad
+    m["recover"] = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "ok": ok, "failed": bad}
+    m["status"] = "recovered" if bad == 0 else m.get("status", "moving")
+    _write_json(manifest_path, m, durable=True)
+    print(f"[recover] 已搬 {len(pending)} 项里还原 {ok} 项 / 失败 {bad} 项")
+    if bad:
+        for rec in pending:
+            if rec.get("recover_error"):
+                print(f"[recover]   跳过 {rec.get('src')}：{rec['recover_error']}")
     return 0 if bad == 0 else 1
 
 
@@ -2124,7 +2185,7 @@ def main():
             s.add_argument("--out", default="")
         else:
             s.add_argument("--keep", default="")
-    for name in ("plan", "apply", "restore", "purge"):
+    for name in ("plan", "apply", "restore", "recover", "purge"):
         s = sub.add_parser(name)
         if name == "plan":
             s.add_argument("--scan", default="")
@@ -2170,7 +2231,7 @@ def main():
         op = args.out or os.path.join(_default_out_dir(base), "review.md")
         return explain_plan(args.plan, op)
 
-    if args.cmd in ("plan", "apply", "restore", "purge"):
+    if args.cmd in ("plan", "apply", "restore", "recover", "purge"):
         if args.cmd == "plan":
             allowed = {"safe", "backups", "dups", "versions", "stages", "project"}
             sels = {s.strip() for s in args.select.split(",") if s.strip()}
@@ -2227,6 +2288,17 @@ def main():
                 print("[purge] 使用指定清单时请直接加 --yes，或改用 --latest --interactive")
                 return 2
             return purge_manifest(args.manifest, yes=args.yes)
+        if args.cmd == "recover":
+            mp = args.manifest
+            if args.latest or not mp:
+                cands = _manifest_paths(base)
+                if not cands:
+                    print("[recover] 没找到清单（manifest-*.json）")
+                    print(f"[recover] 找过这些目录：{' / '.join(_out_dirs(base))}")
+                    return 2
+                mp = max(cands, key=os.path.getmtime)
+                print(f"[recover] 使用最新清单：{mp}")
+            return recover_manifest(mp)
         mp = args.manifest
         if args.latest or not mp:
             cands = _manifest_paths(base)
