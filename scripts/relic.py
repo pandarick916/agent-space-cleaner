@@ -1944,6 +1944,7 @@ def purge_manifest(manifest_path, yes=False):
         print(f"[purge] 拒绝 {len(invalid)} 项：隔离路径不在回收区（清单可能被改过）")
     if not yes:
         print("[purge] 预演；确认后加 --yes。建议先 restore 抽验一项。")
+        print("[purge] 下一步：python relic.py purge --latest --interactive（逐批输入 PURGE 确认）")
         return 0
     drives = sorted({_drive(r["trash"]) for r in valid if r.get("trash")})
     before = {}
@@ -1972,6 +1973,21 @@ def purge_manifest(manifest_path, yes=False):
             after[d] = shutil.disk_usage(d + os.sep).free
         except OSError:
             pass
+    # 实测对账：同盘搬进隔离区时释放记 0；清空后按 GetDiskFreeSpaceEx 前后差额核对。
+    # 差额 > max(5% 名义可释放量, 64MB) 时写入原因，不静默。
+    real = {}
+    for d in drives:
+        if d not in before or d not in after:
+            continue
+        delta = after[d] - before[d]
+        nominal = sum(r.get("bytes", 0) for r in valid
+                      if _drive(r.get("trash", "")) == d and r.get("status") == "purged")
+        tol = max(0.05 * nominal, 64 * 1024 * 1024)
+        mismatch = delta < nominal - tol
+        real[d] = {"before": before[d], "after": after[d], "delta": delta,
+                   "nominal": nominal, "tolerance": tol, "mismatch": mismatch,
+                   "reason": ("实测释放比名义少 %s，超过容差；原因可能是回收站延迟、文件被占用或盘上其他写入" % human(nominal - delta)) if mismatch else ""}
+        m.setdefault("reconcile", {})[d] = real[d]
     m["purge"] = {"at": datetime.now().astimezone().isoformat(timespec="seconds"),
                   "ok": done, "failed": failed, "bytes": total,
                   "space_before": before, "space_after": after}
@@ -1980,6 +1996,9 @@ def purge_manifest(manifest_path, yes=False):
     for d in drives:
         if d in before and d in after:
             print(f"[purge] 实测 {d} 剩余：{human(before[d])} -> {human(after[d])}（{human(after[d] - before[d])}）")
+            rr = (m.get("reconcile") or {}).get(d)
+            if rr and rr.get("mismatch"):
+                print(f"[purge] 对账 {d}：{rr['reason']}")
     return 0 if failed == 0 else 1
 
 

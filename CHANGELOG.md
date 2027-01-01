@@ -2,6 +2,7 @@
 
 | Date | Version | What changed | Evidence |
 |---|---|---|---|
+| 2027-01-01 | 1.0.17 | 深度：清空后实测对账——purge 在清单里记每盘 reconcile（before/after/delta/nominal/tolerance），差额 > max(5%,64MB) 标 mismatch 并写原因；体验：purge 预演提示下一步「purge --latest --interactive 逐批输入 PURGE 确认」 | test_exec FAILURES 0（134 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-30 | 1.0.16 | 深度：断点恢复——apply 开始先写清单、每搬一项更新并 fsync；新增 recover --latest / --manifest 把中断时已搬项按清单还原（status 标 recovered）；体验：首屏范围说明补一句：想追回已隔离的东西用 restore --latest，中途中断用 recover --latest | test_exec FAILURES 0（131 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-28 | 1.0.15 | 深度：配对族保护——当前 .skp 已改过（与旧 .skb 大小不同）或不在计划里时，旧 .skb 不单独搬（计划阶段 held_back + apply 再拦一层）；体验：快照行补「删了会怎样」说明（只少一份目录照片，不影响项目文件） | test_exec FAILURES 0（125 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
 | 2026-12-25 | 1.0.14 | 深度：文件树快照（file-tree-manifests）按最后活动月份归组——每个月一行、字节数为该月合计（原条目明细仍在 scan 里）；体验：报告「时间清理」里快照显示成「2026-06 文件树快照」月份行，和图片附件一个样子 | test_exec FAILURES 0（120 项）；verify 0；validate_market PASS（含 keywords 守卫）；PII 0 |
